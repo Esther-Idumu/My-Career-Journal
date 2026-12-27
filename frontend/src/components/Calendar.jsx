@@ -1,11 +1,11 @@
 import React from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Image } from "lucide-react";
-import { date, shift, fmt } from "../utils/dates.js";
+import { date, shift, fmt, relativeDate } from "../utils/dates.js";
 import { Artwork, bannerColor } from "./Artwork.jsx";
 
 export default function Calendar({ day, today, pick, j, area, open }) {
   const monday = shift(day, -((date(day).getDay() + 6) % 7));
-  const includesToday = monday <= today && today <= shift(monday, 6);
+  const relative = relativeDate(day, today);
   const desk = j.scene === "Desk";
   return (
     <div
@@ -35,11 +35,13 @@ export default function Calendar({ day, today, pick, j, area, open }) {
               onClick={(e) => e.target.showPicker?.()}
             />
           </label>
-          {!includesToday && (
-            <button className="jumpToday" onClick={() => pick(today)}>
-              Today
-            </button>
-          )}
+          <button
+            className="jumpToday"
+            title="Go to today"
+            onClick={() => pick(today)}
+          >
+            {relative}
+          </button>
           <button title="Previous week" onClick={() => pick(shift(day, -7))}>
             <ChevronLeft />
           </button>
@@ -60,7 +62,6 @@ export default function Calendar({ day, today, pick, j, area, open }) {
               >
                 {fmt(d, { weekday: "short" })}
                 <strong>{+d.slice(-2)}</strong>
-                {d === today && <span className="todayBadge">Today</span>}
                 <span className="entryDot">
                   {j.entries.some(
                     (x) => x.day === d && (!area || x.area === area),

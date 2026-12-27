@@ -27,7 +27,7 @@ test("browsing dates keeps the entry editor closed", () => {
   expect(date.value).not.toBe(today);
   fireEvent.click(screen.getByTitle("Previous week"));
   fireEvent.click(screen.getByText("Wed"));
-  fireEvent.click(screen.getByText("Today"));
+  fireEvent.click(screen.getByTitle("Go to today"));
   expect(date.value).toBe(today);
   expect(screen.queryByLabelText("Title")).toBeNull();
   fireEvent.click(screen.getByText("New entry"));
@@ -203,6 +203,14 @@ test("Today follows local midnight and stays distinct from a selected date", () 
   const marked = () =>
     document.querySelector('[aria-current="date"] strong')?.textContent;
   expect(marked()).toBe("27");
+  const tag = screen.getByTitle("Go to today");
+  expect(tag.closest(".calendar section")).toBeTruthy();
+  expect(tag.textContent).toBe("Today");
+  fireEvent.click(screen.getByText("26"));
+  expect(tag.textContent).toBe("Yesterday");
+  fireEvent.click(screen.getByText("25"));
+  expect(tag.textContent).toBe("2 days ago");
+  fireEvent.click(tag);
   act(() => vi.advanceTimersByTime(1000));
   expect(marked()).toBe("28");
   expect(input.value).toBe("2026-12-28");
@@ -211,9 +219,11 @@ test("Today follows local midnight and stays distinct from a selected date", () 
   expect(marked()).toBe("28");
   act(() => vi.advanceTimersByTime(86400000));
   expect(marked()).toBe("29");
+  expect(tag.textContent).toBe("Tomorrow");
   expect(input.value).toBe("2026-12-30");
   fireEvent.click(screen.getByTitle("Next week"));
   expect(marked()).toBeUndefined();
-  fireEvent.click(screen.getByText("Today"));
+  expect(tag.textContent).toBe("In 1 week");
+  fireEvent.click(screen.getByTitle("Go to today"));
   expect(input.value).toBe("2026-12-29");
 });

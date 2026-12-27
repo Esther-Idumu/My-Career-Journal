@@ -22,3 +22,24 @@ const fmt = (s, options = { weekday: "long", month: "long", day: "numeric" }) =>
   date(s).toLocaleDateString("en-US", options);
 
 export { iso, date, shift, fmt };
+
+const intervals = [
+  [365, "year"],
+  [30, "month"],
+  [7, "week"],
+  [1, "day"],
+];
+
+export function relativeDate(day, today) {
+  // ISO date-only strings use UTC midnight, so daylight saving cannot shift the count.
+  const offset = (Date.parse(day) - Date.parse(today)) / 86400000;
+  if (offset === 0) return "Today";
+  if (offset === -1) return "Yesterday";
+  if (offset === 1) return "Tomorrow";
+
+  const days = Math.abs(offset);
+  const [size, unit] = intervals.find(([threshold]) => days >= threshold);
+  const count = Math.floor(days / size);
+  const label = `${count} ${unit}${count === 1 ? "" : "s"}`;
+  return offset < 0 ? `${label} ago` : `In ${label}`;
+}

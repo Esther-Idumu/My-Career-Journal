@@ -623,36 +623,18 @@ i {
     padding-inline: 4px;
   }
 }
-
-.days .todayBadge {
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 14px;
-  padding: 0 3px;
-  border-radius: 5px;
-  background: var(--accent);
-  color: var(--ink);
+.calendar .jumpToday {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
-.days .primary .todayBadge {
-  background: color-mix(in srgb, var(--ink) 13%, transparent);
-}
-.days button:not([aria-current])::after {
-  content: "";
-  height: 14px;
-}
-.days .entryDot {
-  position: absolute;
-  top: 4px;
-  right: 3px;
-  font-size: 14px;
-}
-@media (max-width: 420px) {
-  .days .todayBadge {
-    font-size: 10px;
-    padding: 0 1px;
+@media (max-width: 390px) {
+  .calendar section {
+    flex-wrap: wrap;
   }
-  .days .entryDot {
-    top: 2px;
-    right: 1px;
+  .calendar .month {
+    flex-basis: 100%;
+  }
+  .calendar .jumpToday {
+    margin-right: auto;
   }
 }
