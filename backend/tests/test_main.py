@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,7 +9,16 @@ from backend.app import main, storage
 
 
 class JournalTests(unittest.IsolatedAsyncioTestCase):
+    @patch.dict(os.environ, {"DATABASE_URL": "", "VERCEL": "1"})
+    def test_vercel_requires_persistent_database(self):
+        with self.assertRaisesRegex(RuntimeError, "DATABASE_URL"):
+            storage.connect()
+
+    @patch.dict(os.environ, {"DATABASE_URL": "", "VERCEL": ""})
     async def test_journal(self):
+        await self.check_journal()
+
+    async def check_journal(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(storage, "db", Path(folder)/"test.sqlite"):
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app),
                                          base_url="http://test") as client:

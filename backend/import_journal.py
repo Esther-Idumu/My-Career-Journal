@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 
 from .app.auth import Credentials, create_account
-from .app.storage import connect
+from .app.storage import local_connection
 
 
 def transfer(con, credentials):
@@ -26,7 +26,7 @@ if __name__ == "__main__":
     if password != getpass("Repeat password: "):
         raise SystemExit("Passwords differ. No changes made.")
     try:
-        with closing(connect()) as con:
+        with closing(local_connection()) as con:
             transfer(con, Credentials(email=email, password=password))
     except ValidationError:
         raise SystemExit("Check email and password length.") from None

@@ -14,7 +14,7 @@ from backend.import_journal import transfer
 class ImportTest(unittest.TestCase):
     def test_private_transfer(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(storage, "db", Path(folder)/"test.sqlite"):
-            with closing(storage.connect()) as con:
+            with closing(storage.local_connection()) as con:
                 data = '{"version":42,"areas":["Animation"]}'
                 with con:
                     con.execute("CREATE TABLE journal (id INTEGER PRIMARY KEY, data TEXT)")

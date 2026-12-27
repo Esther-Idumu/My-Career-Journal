@@ -1,10 +1,11 @@
 # Career Journal
 
-A personal journal for daily work reports, side projects, skills and longer-term goals. React and JavaScript provide the interface. Python and FastAPI save your journal in SQLite and generate PDF reports locally.
+A personal journal for daily work reports, side projects, skills and longer-term goals. React and JavaScript provide the interface. FastAPI generates PDF reports and saves your journal in SQLite locally or PostgreSQL on Vercel.
 
 ## Project layout
 
 ```text
+vercel.json
 frontend/
   index.html
   package.json
@@ -136,9 +137,20 @@ Create an account from the sign-in screen for an empty journal. Each account has
 
 ### Using another device
 
-Both browsers must reach the same FastAPI installation and persistent database. The default loopback address works only on this computer. Separate local installations have separate journals. For remote use, serve the built frontend and API together behind an HTTPS gateway on a trusted private network with login throttling. Keep the database outside the web root. Open that same private HTTPS address on each device and sign in with the same credentials. Refresh to see changes saved elsewhere. No hosting service is configured. The Vite development server is for local development.
+Both browsers must reach the same FastAPI installation and persistent database. The default loopback address works only on this computer. Separate local installations have separate journals. For remote use, serve the built frontend and API together behind an HTTPS gateway on a trusted private network with login throttling. Keep the database outside the web root. Open that same private HTTPS address on each device and sign in with the same credentials. Refresh to see changes saved elsewhere. For Vercel, follow the single-project setup below. The Vite development server is for local development.
 
-### Back up all accounts
+## Deploy one app on Vercel
+
+The repository root contains [vercel.json](./vercel.json). It uses [Vercel Services](https://vercel.com/docs/services) (beta) to build Vite from frontend/ and load FastAPI from backend/ as `app.main:app`. The API rewrite comes first and preserves /api/. All other requests go to the frontend. Both use the same origin, so the existing relative API calls and session cookie work without a second domain.
+
+1. Ensure the GitHub branch you import includes vercel.json and the matching backend changes. In Vercel, import **Esther-Idumu/My-Career-Journal** once. If Vercel suggests separate folder projects, choose the full repository. Set **Root Directory** to `./` (the default). Leave project-level framework, install, build and output overrides unset. For an existing project, check its root and remove old folder-specific overrides before redeploying. Keep any existing deployment until the new one is verified.
+2. Connect a dedicated [Postgres database through Vercel Marketplace](https://vercel.com/docs/postgres), such as Neon. Set **DATABASE_URL** to its pooled PostgreSQL connection string with TLS enabled in the backend environment. Use a separate database or branch for previews. Never prefix this variable with VITE_ or paste credentials into source files. The database role needs permission to create the accounts and sessions tables. They are created on first use.
+3. Deploy or redeploy after changing environment variables. Visit the project URL. A signed-out request to `/api/journal` should return HTTP 401 with JSON. A 404 or an HTML page points to routing problems. For HTTP 500 check the backend logs and database configuration.
+4. Register a test account, save an entry, export a PDF and confirm it appears when signing in from another browser. For a personal journal, restrict deployment access before adding real work data. Registration is open to anyone who can access the app.
+
+The SQLite file is excluded from deployment. A new hosted database starts empty. Existing local accounts and journal entries stay on this computer until migrated separately. The legacy import command only works on local SQLite. Leave DATABASE_URL unset locally to continue using SQLite. Use your database provider's backup tools for hosted data.
+
+### Back up local accounts
 
 Passwords are salted and hashed with scrypt. Journal contents are stored as plain text in SQLite. Treat backups as sensitive because they include all accounts and session records. Follow your employer's rules for storing work information.
 

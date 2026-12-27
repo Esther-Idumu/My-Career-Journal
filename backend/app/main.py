@@ -6,7 +6,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.staticfiles import StaticFiles
 
 from .auth import current, router
-from .storage import connect, root
+from .storage import connect, execute, journal_data, root
 from .schemas import Journal
 from .reports import render_report
 
@@ -29,7 +29,7 @@ async def protect(request, call_next):
 
 def read(owner):
     with closing(connect()) as con:
-        data = con.execute("SELECT data FROM accounts WHERE id=?", (owner,)).fetchone()[0]
+        data = journal_data(con, owner)
         return json.loads(data) if data else None
 
 
@@ -43,12 +43,11 @@ def save(journal: Journal, x_account: int = Header(), user=Depends(current)):
     if x_account != user["id"]:
         raise HTTPException(409, "Account changed. Reload before editing.")
     with closing(connect()) as con, con:
-        con.execute("BEGIN IMMEDIATE")
-        data = con.execute("SELECT data FROM accounts WHERE id=?", (x_account,)).fetchone()[0]
+        data = journal_data(con, x_account, lock=True)
         if journal.version != (json.loads(data)["version"] if data else 0):
             raise HTTPException(409, "Journal changed in another tab. Refresh before editing.")
         journal.version += 1
-        con.execute("UPDATE accounts SET data=? WHERE id=?", (journal.model_dump_json(), x_account))
+        execute(con, "UPDATE accounts SET data=? WHERE id=?", (journal.model_dump_json(), x_account))
     return journal
 
 
