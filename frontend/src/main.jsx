@@ -6,6 +6,7 @@ import "./styles/style.css";
 import "./styles/sidebar.css";
 import "./styles/appearance.css";
 import "./styles/account.css";
+import "./styles/mobile.css";
 
 const root = createRoot(document.getElementById("root"));
 fetch("/api/journal")

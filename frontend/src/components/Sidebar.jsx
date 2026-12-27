@@ -17,6 +17,22 @@ import {
 import { accountRequest } from "./Account.jsx";
 
 export const pages = ["Daily log", "History", "Goals", "Reviews"];
+export function JournalNav({ page, go }) {
+  return (
+    <nav aria-label="Journal">
+      {[NotebookPen, History, Target, ListChecks].map((Icon, i) => (
+        <button
+          key={i}
+          aria-current={page === i ? "page" : undefined}
+          onClick={() => go(i)}
+        >
+          <Icon />
+          {pages[i]}
+        </button>
+      ))}
+    </nav>
+  );
+}
 export default function Sidebar({
   collapsed,
   toggle,
@@ -56,18 +72,7 @@ export default function Sidebar({
         </strong>
         {toggleButton}
       </div>
-      <nav aria-label="Journal">
-        {[NotebookPen, History, Target, ListChecks].map((Icon, i) => (
-          <button
-            key={i}
-            aria-current={page === i ? "page" : undefined}
-            onClick={() => go(i)}
-          >
-            <Icon />
-            {pages[i]}
-          </button>
-        ))}
-      </nav>
+      <JournalNav page={page} go={go} />
       <section>
         <small>AREAS</small>
         <button title="New area" onClick={() => open("New area")}>

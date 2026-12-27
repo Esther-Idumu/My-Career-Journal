@@ -538,55 +538,6 @@ i {
   }
 }
 @media (max-width: 650px) {
-  .workspace main {
-    padding-top: 16px;
-  }
-  .workspace header {
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 16px;
-  }
-  .workspace header button {
-    font-size: 13px;
-    padding: 8px;
-    gap: 4px;
-  }
-  .workspace h1 {
-    font-size: 29px;
-  }
-  .workspace h2 {
-    font-size: 18px;
-    margin: 18px 0 12px;
-  }
-  .calendar {
-    width: 100%;
-    padding: 80px 10px 12px;
-    background: linear-gradient(transparent 18%, var(--paper) 47%);
-  }
-  .calendar section {
-    gap: 1px;
-  }
-  .month {
-    font-size: 15px;
-  }
-  .art {
-    height: 108px;
-    width: 100%;
-  }
-  .journalDesk .art {
-    height: 84px;
-    width: 100%;
-    right: 0;
-  }
-  .journalDesk .calendar {
-    background: linear-gradient(transparent 32%, var(--paper) 50%);
-  }
-  .days {
-    margin-top: 8px;
-  }
-  .days strong {
-    font-size: 18px;
-  }
   article {
     padding: 15px;
   }
@@ -596,45 +547,8 @@ i {
   .gallery fieldset {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .empty {
-    display: flex;
-    flex-direction: column;
-    text-align: center;
-    gap: 8px;
-  }
-  .empty h3,
-  .empty p,
-  .empty button {
-    margin: 0;
-  }
-  .empty button {
-    margin-top: 8px;
-  }
-}
-@media (max-width: 425px) {
-  .workspace header h1 {
-    width: 100%;
-    margin-bottom: 5px;
-  }
-  .workspace header button {
-    flex: 1;
-  }
-  .calendar section button {
-    padding-inline: 4px;
-  }
 }
 .calendar .jumpToday {
   white-space: nowrap;
   flex-shrink: 0;
-}
-@media (max-width: 390px) {
-  .calendar section {
-    flex-wrap: wrap;
-  }
-  .calendar .month {
-    flex-basis: 100%;
-  }
-  .calendar .jumpToday {
-    margin-right: auto;
-  }
 }

@@ -1,0 +1,314 @@
+@media (max-width: 900px) {
+  .workspace,
+  .workspace.collapsed {
+    display: block;
+  }
+  .workspace main {
+    width: 100%;
+    max-width: 740px;
+    padding: 0 16px calc(86px + env(safe-area-inset-bottom));
+  }
+  .workspace header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px 10px;
+    margin: 0 0 16px;
+  }
+  .mobileBar {
+    grid-column: 1/-1;
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px 8px 16px;
+    margin: 0 -16px;
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+  }
+  .mobileBar strong {
+    font-size: 17px;
+    letter-spacing: -0.6px;
+  }
+  .mobileBar i {
+    height: 32px;
+    width: 32px;
+    border-radius: 10px;
+  }
+  .mobileBar i svg {
+    height: 20px;
+  }
+  .workspace .mobileBar button {
+    padding: 10px;
+    min-height: 42px;
+  }
+  .workspace header h1 {
+    grid-row: 2;
+    grid-column: 1;
+    font-size: clamp(26px, 6vw, 33px);
+    letter-spacing: -1px;
+  }
+  .workspace header button {
+    min-height: 44px;
+    padding: 9px 10px;
+    gap: 7px;
+    font-size: 14px;
+  }
+  .workspace .mobileFilter {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+    max-width: 100%;
+    min-width: 0;
+    border-radius: 22px;
+  }
+  .mobileFilter span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mobileFilter svg {
+    width: 16px;
+  }
+  .mobileFilter b {
+    margin: 0;
+  }
+  .workspace header > .primary {
+    grid-row: 3;
+    grid-column: 2;
+  }
+  .workspace header > .outline:not(.mobileFilter) {
+    grid-row: 3;
+    grid-column: 1;
+  }
+  .workspace header > .mobileFilter + h1 + .primary {
+    grid-column: 1/-1;
+  }
+  .workspace header nav {
+    position: fixed;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    z-index: 2;
+    background: var(--card);
+    border-top: 1px solid var(--line);
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    box-shadow: 0 -4px 16px #12224206;
+  }
+  .workspace header nav button {
+    font-size: 12px;
+    gap: 4px;
+    flex-direction: column;
+    color: var(--sub);
+    padding: 6px 0;
+    min-height: 54px;
+    font-weight: 550;
+  }
+  .workspace header nav button[aria-current] {
+    background: var(--tint);
+    color: var(--link);
+    font-weight: 700;
+  }
+  .workspace header nav svg {
+    width: 21px;
+    height: 21px;
+  }
+  .mobileSheet {
+    width: min(100%, 520px);
+    max-width: 100%;
+    margin: auto auto 0;
+    max-height: 82dvh;
+    background: var(--card);
+    color: var(--text);
+    border: 0;
+    border-radius: 22px 22px 0 0;
+    padding: 16px 16px calc(22px + env(safe-area-inset-bottom));
+    overflow-wrap: anywhere;
+  }
+  .mobileSheet::backdrop {
+    background: #10213966;
+  }
+  .workspace .mobileSheet h2 {
+    margin: 0;
+    font-size: 20px;
+  }
+  .mobileSheet section {
+    margin-bottom: 12px;
+  }
+  .mobileSheet > button,
+  .mobileSheet .areaRow button:first-child {
+    width: 100%;
+    justify-content: flex-start;
+    text-align: left;
+    min-width: 0;
+  }
+  .mobileSheet .areaRow button[aria-pressed="true"] {
+    color: var(--link);
+    background: var(--tint);
+  }
+  .mobileSheet .areaRow span {
+    flex: 1;
+    min-width: 0;
+  }
+  .mobileSheet .areaRow {
+    margin: 3px 0;
+  }
+  .mobileSheet p {
+    font-size: 14px;
+    padding: 0 10px;
+  }
+  .mobileSheet .areaRow + button {
+    margin-top: 10px;
+    color: var(--link);
+  }
+  body:has(.mobileSheet[open], .workspace .overlay) {
+    overflow: hidden;
+  }
+  .workspace .overlay {
+    z-index: 3;
+    padding: 10px;
+  }
+  .workspace .overlay input,
+  .workspace .overlay textarea,
+  .workspace .overlay select,
+  .workspace .search input {
+    font-size: 16px;
+  }
+  .workspace .overlay form > label {
+    min-width: 0;
+  }
+  .workspace .overlay form > label:not(.wide) {
+    grid-column: 1/-1;
+  }
+  .workspace .overlay form > .primary {
+    justify-self: stretch;
+  }
+  .workspace .empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    text-align: center;
+    padding: 28px 16px;
+  }
+  .workspace .empty h3,
+  .workspace .empty p {
+    margin: 0;
+  }
+  .workspace .empty p {
+    font-size: 14px;
+  }
+  .workspace .empty .symbol {
+    height: 44px;
+    width: 44px;
+  }
+  .workspace main > h2 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 19px;
+    margin: 20px 0 12px;
+    line-height: 1.3;
+  }
+  .workspace em {
+    white-space: nowrap;
+    margin: 0;
+  }
+  .workspace .changeArt {
+    display: none;
+  }
+  .workspace .calendar {
+    padding: 16px;
+    width: 72%;
+  }
+  .workspace .calendar section button {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+@media (max-width: 650px) {
+  .workspace .calendar {
+    padding: 12px 10px;
+    width: 100%;
+    background:
+      linear-gradient(90deg, var(--paper) 44%, transparent),
+      linear-gradient(transparent 15%, var(--paper) 56%);
+  }
+  .workspace .week {
+    border-radius: 17px;
+  }
+  .workspace .week .art {
+    width: 34%;
+    height: 84px;
+    right: 0;
+    mask-image: linear-gradient(90deg, transparent, black 40%);
+  }
+  .workspace .journalDesk .art {
+    right: 4px;
+    mask-image: none;
+  }
+  .workspace .calendar section {
+    display: grid;
+    grid-template-columns: max-content 40px 40px;
+    gap: 2px 4px;
+    justify-content: start;
+  }
+  .workspace .calendar .month {
+    grid-column: 1/-1;
+    gap: 6px;
+    padding: 3px 6px;
+    font-size: 17px;
+    font-weight: 650;
+  }
+  .workspace .calendar .jumpToday {
+    padding: 4px 6px;
+    min-height: 34px;
+    font-size: 12px;
+  }
+  .workspace .calendar .days {
+    margin-top: 8px;
+    gap: 2px;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .workspace .days button {
+    font-size: 12px;
+    width: 100%;
+    padding: 7px 0 4px;
+    border-radius: 11px;
+    max-width: none;
+  }
+  .workspace .days strong {
+    font-size: 18px;
+  }
+  .workspace .journalDesk .calendar {
+    background: linear-gradient(transparent 40%, var(--paper) 58%);
+  }
+  .workspace .areaTag {
+    max-width: 47%;
+  }
+}
+@media (max-width: 360px) {
+  .workspace main {
+    padding-inline: 12px;
+  }
+  .mobileBar {
+    margin-inline: -12px;
+  }
+  .workspace header button:not(nav button) {
+    font-size: 13px;
+    padding-inline: 7px;
+  }
+  .workspace main > h2 {
+    font-size: 17px;
+  }
+  .workspace .calendar .month {
+    font-size: 15px;
+  }
+  .workspace .calendar section {
+    gap: 2px;
+  }
+  .workspace .week .art {
+    width: 28%;
+  }
+}

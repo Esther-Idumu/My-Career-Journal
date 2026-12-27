@@ -1,3 +1,4 @@
+import MobileNavigation, { useMobile } from "./components/MobileNavigation.jsx";
 import AreaEditor, {
   areaColors,
   keepAreaColors,
@@ -314,6 +315,22 @@ export default function App({ data, user }) {
       )}
     </>
   );
+  const mobile = useMobile();
+  const navigation = {
+    page,
+    go,
+    open,
+    area,
+    filter,
+    user,
+    fail,
+    areas: j.areas,
+    areaColors: j.areaColors,
+    manage: (name) => {
+      manage(name);
+      open("Edit area");
+    },
+  };
   const add = () => open(j.areas.length ? "New " + names[page] : "New area");
   return (
     <div
@@ -324,17 +341,12 @@ export default function App({ data, user }) {
       }
       style={themeStyle(theme)}
     >
-      <Sidebar
-        {...{ collapsed, toggle, page, go, open, area, filter, user, fail }}
-        areas={j.areas}
-        areaColors={j.areaColors}
-        manage={(name) => {
-          manage(name);
-          open("Edit area");
-        }}
-      />
+      {!mobile && (
+        <Sidebar {...navigation} collapsed={collapsed} toggle={toggle} />
+      )}
       <main>
         <header>
+          {mobile && <MobileNavigation {...navigation} />}
           <h1>{pages[page]}</h1>
           {entry && (
             <button className="outline" onClick={() => open("Export PDF")}>
@@ -409,17 +421,19 @@ export default function App({ data, user }) {
                 Clear search
               </button>
             ) : (
-              <button className="outline" onClick={add}>
-                <Plus />
-                {
-                  [
-                    "Write an entry",
-                    "Write an entry",
-                    "Set a goal",
-                    "Create a checklist",
-                  ][page]
-                }
-              </button>
+              !mobile && (
+                <button className="outline" onClick={add}>
+                  <Plus />
+                  {
+                    [
+                      "Write an entry",
+                      "Write an entry",
+                      "Set a goal",
+                      "Create a checklist",
+                    ][page]
+                  }
+                </button>
+              )
             )}
           </article>
         )}
