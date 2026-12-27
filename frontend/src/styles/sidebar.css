@@ -1,0 +1,278 @@
+.workspace {
+  grid-template-columns: 252px minmax(0, 1fr);
+}
+.workspace.collapsed {
+  grid-template-columns: 54px minmax(0, 1fr);
+}
+#sidebar,
+.rail {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  background: var(--card);
+  border-right: 1px solid var(--line);
+  padding: 24px 15px 14px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.sideTop,
+.profile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.sideTop {
+  margin: 0 0 26px 5px;
+}
+.sideTop strong {
+  font-size: 18px;
+  letter-spacing: -0.7px;
+  gap: 9px;
+}
+.sideTop i {
+  height: 33px;
+  width: 33px;
+}
+.sideTop i svg {
+  width: 21px;
+}
+.toggle,
+.profile button {
+  padding: 6px;
+  color: var(--sub);
+}
+.rail {
+  padding: 25px 8px;
+}
+#sidebar nav {
+  display: grid;
+  gap: 4px;
+}
+#sidebar nav button,
+#sidebar footer > button {
+  justify-content: flex-start;
+  gap: 12px;
+  color: var(--sub);
+  font-weight: 500;
+  padding: 10px 12px;
+  min-width: 0;
+}
+#sidebar button[aria-current] {
+  background: var(--tint);
+  color: var(--link);
+  font-weight: 650;
+}
+#sidebar section {
+  color: var(--sub);
+  margin: 18px 0 6px;
+  padding: 12px 5px 0 12px;
+  border-top: 1px solid var(--line);
+}
+#sidebar .areas {
+  min-height: 40px;
+  overflow: auto;
+  scrollbar-width: thin;
+  grid-auto-rows: max-content;
+}
+#sidebar .areas button {
+  font-size: 14px;
+  padding-block: 8px;
+  text-align: left;
+}
+.areas span,
+.profile div {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#sidebar .areas button[aria-pressed="true"] {
+  font-weight: 650;
+  background: var(--bg);
+  color: var(--text);
+}
+.areas svg:last-child {
+  margin-left: auto;
+  width: 15px;
+}
+#sidebar footer {
+  padding-top: 12px;
+  margin-top: auto;
+}
+#sidebar footer > button {
+  width: 100%;
+}
+.profile {
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+  padding: 14px 0 0 6px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.profile span {
+  background: var(--tint);
+  color: var(--link);
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.profile div {
+  margin-right: auto;
+}
+@media (max-height: 700px) {
+  #sidebar {
+    padding-block: 14px 10px;
+  }
+  .sideTop {
+    margin-bottom: 14px;
+  }
+  #sidebar nav button,
+  #sidebar .areas button,
+  #sidebar footer > button {
+    padding-block: 6px;
+  }
+  #sidebar section {
+    margin: 9px 0 2px;
+    padding-top: 5px;
+  }
+  #sidebar footer {
+    padding-top: 5px;
+  }
+  .profile {
+    margin-top: 5px;
+    padding-top: 7px;
+  }
+}
+@media (max-width: 900px) {
+  .workspace,
+  .workspace.collapsed {
+    display: block;
+  }
+  #sidebar,
+  .rail {
+    position: static;
+    height: auto;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 10px 14px;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+  }
+  .sideTop {
+    margin: 0;
+    grid-column: 1/3;
+    justify-content: flex-start;
+    flex-direction: row-reverse;
+    justify-self: start;
+  }
+  #sidebar footer {
+    grid-row: 1;
+    grid-column: 3;
+    padding: 0;
+    display: flex;
+    margin: 0;
+  }
+  .profile {
+    border: none;
+    margin: 0;
+    padding: 0;
+  }
+  .profile div,
+  .profile span {
+    display: none;
+  }
+  #sidebar footer > button {
+    font-size: 0;
+    gap: 0;
+  }
+  #sidebar nav {
+    display: flex;
+    overflow: auto;
+    grid-column: 1/-1;
+    margin-top: 8px;
+  }
+  #sidebar nav button,
+  #sidebar .areas button {
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-size: 13px;
+    padding: 7px 9px;
+    gap: 6px;
+  }
+  #sidebar section {
+    grid-column: 1;
+    grid-row: 3;
+    padding: 0;
+    margin: 6px 0 0;
+    border: 0;
+  }
+  #sidebar section small {
+    display: none;
+  }
+  #sidebar .areas {
+    grid-column: 2/-1;
+    min-height: auto;
+  }
+}
+
+.areaRow {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.areaRow > button:first-child {
+  flex: 1;
+}
+#sidebar .areas .manageArea {
+  padding: 7px;
+  flex: none;
+}
+#sidebar .areas .manageArea svg {
+  width: 17px;
+}
+.areas b,
+.areaTag b {
+  box-shadow: inset 0 0 0 1px #8885;
+}
+.areaTag {
+  --tag: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 20px;
+  padding: 4px 11px 4px 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  background: color-mix(in srgb, var(--tag) 16%, var(--card));
+  overflow-wrap: anywhere;
+  max-width: 70%;
+}
+.areaTag b {
+  background: var(--tag);
+}
+.areaEditor .removeArea {
+  color: #bd3248;
+}
+.dark .areaEditor .removeArea {
+  color: #ff9ca5;
+}
+.areaEditor .confirmRemove {
+  background: #b9233b;
+  color: white;
+}
+.areaEditor section:last-child button:last-child {
+  margin-left: auto;
+}
+@media (max-width: 900px) {
+  .areaRow {
+    flex-shrink: 0;
+  }
+}
