@@ -14,7 +14,8 @@ import {
   recentColors,
 } from "./utils/theme.js";
 import React, { useState, useEffect } from "react";
-import { iso, shift, fmt } from "./utils/dates.js";
+import useToday from "./hooks/useToday.js";
+import { shift, fmt } from "./utils/dates.js";
 import {
   NotebookPen,
   Target,
@@ -71,12 +72,14 @@ export default function App({ data, user }) {
     localStorage.setItem(sidebarKey, collapsed ? "no" : "yes");
     collapse(!collapsed);
   }
-  const today = iso(new Date());
+  const today = useToday();
+  const [selected, select] = useState(null);
+  const day = selected ?? today;
+  const pick = (value) => select(value === today ? null : value);
   const [j, set] = useState(() => {
       const journal = loadJournal(restoreColors(data, user.id));
       return { ...journal, areaColors: areaColors(journal, user.id) };
     }),
-    [day, pick] = useState(today),
     [page, go] = useState(0),
     [area, filter] = useState("");
   const [modal, show] = useState(""),

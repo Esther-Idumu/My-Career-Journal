@@ -156,7 +156,7 @@ header {
   opacity: 0;
   cursor: pointer;
 }
-.month + button {
+.jumpToday {
   border: 1px solid #54372730;
   padding: 4px 12px;
   font-size: 13px;
@@ -167,6 +167,7 @@ header {
   margin-top: 18px;
 }
 .days button {
+  position: relative;
   flex-direction: column;
   gap: 2px;
   font-size: 13px;
@@ -178,7 +179,7 @@ header {
 .days strong {
   font-size: 21px;
 }
-.days span {
+.days .entryDot {
   height: 9px;
   line-height: 6px;
   font-size: 19px;
@@ -451,7 +452,7 @@ i {
 .journalDesk .calendar {
   background: none;
 }
-.month + button {
+.jumpToday {
   border-color: currentColor;
 }
 .changeArt {
@@ -620,5 +621,38 @@ i {
   }
   .calendar section button {
     padding-inline: 4px;
+  }
+}
+
+.days .todayBadge {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+  padding: 0 3px;
+  border-radius: 5px;
+  background: var(--accent);
+  color: var(--ink);
+}
+.days .primary .todayBadge {
+  background: color-mix(in srgb, var(--ink) 13%, transparent);
+}
+.days button:not([aria-current])::after {
+  content: "";
+  height: 14px;
+}
+.days .entryDot {
+  position: absolute;
+  top: 4px;
+  right: 3px;
+  font-size: 14px;
+}
+@media (max-width: 420px) {
+  .days .todayBadge {
+    font-size: 10px;
+    padding: 0 1px;
+  }
+  .days .entryDot {
+    top: 2px;
+    right: 1px;
   }
 }

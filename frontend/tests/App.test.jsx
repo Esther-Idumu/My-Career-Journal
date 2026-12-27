@@ -2,6 +2,7 @@
 import React from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -15,6 +16,7 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 test("browsing dates keeps the entry editor closed", () => {
@@ -191,4 +193,27 @@ test("deleting an occupied area preserves every item and review history", async 
   for (const group of ["entries", "goals", "reviews"])
     expect(data[group][0].area).toBe("Learning");
   expect(data.reviews[0].history).toEqual(history);
+});
+
+test("Today follows local midnight and stays distinct from a selected date", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 11, 27, 23, 59, 59));
+  render(<App user={user} />);
+  const input = screen.getByLabelText("Choose date");
+  const marked = () =>
+    document.querySelector('[aria-current="date"] strong')?.textContent;
+  expect(marked()).toBe("27");
+  act(() => vi.advanceTimersByTime(1000));
+  expect(marked()).toBe("28");
+  expect(input.value).toBe("2026-12-28");
+  fireEvent.click(screen.getByText("Wed"));
+  expect(input.value).toBe("2026-12-30");
+  expect(marked()).toBe("28");
+  act(() => vi.advanceTimersByTime(86400000));
+  expect(marked()).toBe("29");
+  expect(input.value).toBe("2026-12-30");
+  fireEvent.click(screen.getByTitle("Next week"));
+  expect(marked()).toBeUndefined();
+  fireEvent.click(screen.getByText("Today"));
+  expect(input.value).toBe("2026-12-29");
 });

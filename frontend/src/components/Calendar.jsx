@@ -5,6 +5,7 @@ import { Artwork, bannerColor } from "./Artwork.jsx";
 
 export default function Calendar({ day, today, pick, j, area, open }) {
   const monday = shift(day, -((date(day).getDay() + 6) % 7));
+  const includesToday = monday <= today && today <= shift(monday, 6);
   const desk = j.scene === "Desk";
   return (
     <div
@@ -34,7 +35,11 @@ export default function Calendar({ day, today, pick, j, area, open }) {
               onClick={(e) => e.target.showPicker?.()}
             />
           </label>
-          <button onClick={() => pick(today)}>Today</button>
+          {!includesToday && (
+            <button className="jumpToday" onClick={() => pick(today)}>
+              Today
+            </button>
+          )}
           <button title="Previous week" onClick={() => pick(shift(day, -7))}>
             <ChevronLeft />
           </button>
@@ -49,12 +54,14 @@ export default function Calendar({ day, today, pick, j, area, open }) {
               <button
                 key={d}
                 aria-pressed={day === d}
+                aria-current={d === today ? "date" : undefined}
                 className={day === d ? "primary" : ""}
                 onClick={() => pick(d)}
               >
                 {fmt(d, { weekday: "short" })}
                 <strong>{+d.slice(-2)}</strong>
-                <span>
+                {d === today && <span className="todayBadge">Today</span>}
+                <span className="entryDot">
                   {j.entries.some(
                     (x) => x.day === d && (!area || x.area === area),
                   )
