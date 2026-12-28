@@ -5,11 +5,11 @@ from xml.sax.saxutils import escape
 
 from fastapi import Response
 from reportlab import __file__ as reportlab_path
-from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import SimpleDocTemplate, Paragraph
+from reportlab.platypus import Paragraph, SimpleDocTemplate
 
 font = Path("C:/Windows/Fonts/arial.ttf")
 if not font.exists():

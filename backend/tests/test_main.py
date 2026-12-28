@@ -5,54 +5,150 @@ from pathlib import Path
 from unittest.mock import patch
 
 import httpx
-from backend.app import main, storage
+from sqlalchemy import URL
+
+from backend.app import main
+from backend.app.core.config import database_url
+from backend.app.database.session import make_engine
+from backend.scripts.migrate_journal_data import migrate
 
 
 class JournalTests(unittest.IsolatedAsyncioTestCase):
     @patch.dict(os.environ, {"DATABASE_URL": "", "VERCEL": "1"})
     def test_vercel_requires_persistent_database(self):
         with self.assertRaisesRegex(RuntimeError, "DATABASE_URL"):
-            storage.connect()
+            database_url()
 
-    @patch.dict(os.environ, {"DATABASE_URL": "", "VERCEL": ""})
     async def test_journal(self):
-        await self.check_journal()
+        with tempfile.TemporaryDirectory() as folder:
+            target = make_engine(
+                URL.create("sqlite", database=str(Path(folder) / "test.sqlite"))
+            )
+            try:
+                await self.check_journal(target)
+            finally:
+                target.dispose()
 
-    async def check_journal(self):
-        with tempfile.TemporaryDirectory() as folder, patch.object(storage, "db", Path(folder)/"test.sqlite"):
-            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app),
-                                         base_url="http://test") as client:
-                url = "/api/journal"
-                self.assertEqual((await client.get(url)).status_code, 401)
+    async def check_journal(self, target):
+        migrate(target)
+        with patch("backend.app.routes.dependencies.engine", return_value=target):
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=main.app),
+                base_url="https://test/api/",
+            ) as client:
+
+                async def call(method, path, expected=200, **data):
+                    response = await client.request(method, path, json=data or None)
+                    self.assertEqual(response.status_code, expected, path)
+                    if expected == 200:
+                        return response.json()
+
+                await call("GET", "me", 401)
+                account = {"email": "test@example.org", "password": "testpass"}
+                await call("POST", "register", 403, **account)
                 client.headers["x-journal"] = "1"
-                account = dict(email="test@example.org", password="testpass")
-                short = {**account, "password": "testpas"}
-                self.assertEqual((await client.post("/api/register", json=short)).status_code, 422)
-                self.assertEqual((await client.post("/api/register", json=account)).status_code, 200)
-                client.headers["x-account"] = "1"
-                self.assertIsNone((await client.get(url)).json()["journal"])
-                data = dict(version=0, areas=["Work"], areaColors={"Work":"#a442ba"}, goals=[], reviews=[], color="#ef683e",
-                            dark=False, recentColors=["#ef683e", "#173967"], scene="Forest", palette="Mint", entries=[dict(day="2027-01-01", area="Work",
-                            title="A & B", notes="Test <example>\n" * 150, next="Release")])
-                self.assertEqual((await client.put(url, json=data)).status_code, 200)
-                self.assertEqual((await client.get(url)).json()["journal"]["entries"], data["entries"])
-                self.assertEqual((await client.put(url, json=data)).status_code, 409)
-                report = "/api/report?start=2027-01-01&end=2027-01-01"
-                pdf = await client.get(report + "&area=Work")
-                self.assertTrue(pdf.content.startswith(b"%PDF"))
-                self.assertEqual((await client.get(report + "&area=Other")).status_code, 404)
-                self.assertEqual((await client.get(report.replace("2027", "2028"))).status_code, 404)
-
-                client.cookies.clear()
-                self.assertEqual((await client.get(report)).status_code, 401)
-                self.assertEqual((await client.post("/api/login", json=account)).status_code, 200)
-                self.assertEqual((await client.get(url)).json()["journal"]["scene"], "Forest")
-                self.assertEqual((await client.get(url)).json()["journal"]["recentColors"], data["recentColors"])
-                self.assertEqual((await client.get(url)).json()["journal"]["areaColors"], data["areaColors"])
-                await client.post("/api/logout")
-                self.assertEqual((await client.get(url)).status_code, 401)
-                account["email"] = "other@example.org"
-                await client.post("/api/register", json=account)
-                self.assertIsNone((await client.get(url)).json()["journal"])
-                self.assertEqual((await client.get(report)).status_code, 404)
-                self.assertEqual((await client.put(url, json=data)).status_code, 409)
+                await call(
+                    "POST", "register", 422, email=account["email"], password="testpas"
+                )
+                await call("POST", "register", **account)
+                user = await call("GET", "me")
+                client.headers["x-account"] = user["id"]
+                areas = await call("GET", "areas")
+                work = areas[0]["id"]
+                art = await call("POST", "areas", name="Art", color="#112233")
+                await call("POST", "areas", 409, name="art", color="#123456")
+                await call("PATCH", "areas/" + art["id"], version=1, color="#778899")
+                common = {"title": "A & B", "area_id": work}
+                day = "2027-01-31"
+                entry = dict(
+                    **common,
+                    entry_date=day,
+                    description="Test <example>\n" * 150,
+                    next_steps="Release",
+                )
+                created = await call("POST", "entries", **entry)
+                url = "entries/" + created["id"]
+                await call("PATCH", url, version=1, title="Updated")
+                await call("PATCH", url, 409, version=1, title="Stale")
+                self.assertEqual(
+                    (await call("GET", "entries?date=" + day + "&area_id=" + work))[0][
+                        "title"
+                    ],
+                    "Updated",
+                )
+                self.assertEqual(await call("GET", "entries?page=2&limit=1"), [])
+                pdf = "reports/pdf?start=" + day + "&end=" + day
+                self.assertTrue((await client.get(pdf)).content.startswith(b"%PDF"))
+                await call("GET", pdf + "&area_id=" + art["id"], 404)
+                goal = await call("POST", "goals", **common, target_date=day)
+                await call(
+                    "PATCH", "goals/" + goal["id"], 422, version=1, status="unknown"
+                )
+                self.assertIsNotNone(
+                    (
+                        await call(
+                            "PATCH",
+                            "goals/" + goal["id"],
+                            version=1,
+                            status="completed",
+                        )
+                    )["completed_at"]
+                )
+                review = await call(
+                    "POST",
+                    "reviews",
+                    **common,
+                    questions=["Old?"],
+                    interval_value=1,
+                    interval_unit="months",
+                    next_review_date=day,
+                )
+                path = "reviews/" + review["id"]
+                result = await call(
+                    "POST",
+                    path + "/submissions",
+                    version=1,
+                    answers=["Yes"],
+                    submitted_date=day,
+                )
+                self.assertEqual(result["next_review_date"], "2027-02-28")
+                updated = await call("PATCH", path, version=2, questions=["New?"])
+                self.assertEqual(
+                    updated["history"][0]["answers"][0]["question_snapshot"], "Old?"
+                )
+                await call("DELETE", "areas/" + work + "?version=1", 409)
+                await call(
+                    "DELETE", "areas/" + work + "?version=1&move_to=" + art["id"], 204
+                )
+                for group in ("entries", "goals", "reviews"):
+                    self.assertEqual(
+                        (await call("GET", group))[0]["area_id"], art["id"]
+                    )
+                await call(
+                    "PATCH",
+                    "preferences",
+                    version=1,
+                    accent_color="#ef683e",
+                    calendar_scene="Forest",
+                )
+                await call("POST", "logout")
+                await call("GET", pdf, 401)
+                await call("POST", "login", **account)
+                pref = await call("GET", "preferences")
+                self.assertEqual(pref["calendar_scene"], "Forest")
+                self.assertEqual(pref["recent_colors"], ["#ef683e", "#173967"])
+                self.assertEqual((await call("GET", "areas"))[-1]["color"], "#778899")
+                await call(
+                    "POST", "register", email="other@example.org", password="testpass"
+                )
+                await call("POST", "entries", 409, **entry)
+                del client.headers["x-account"]
+                client.headers["x-account"] = (await call("GET", "me"))["id"]
+                await call("GET", url, 404)
+                await call("GET", pdf, 404)
+                await call("POST", "entries", 404, **{**entry, "area_id": art["id"]})
+                self.assertEqual(await call("GET", "entries"), [])
+                await call("POST", "login", **account)
+                client.headers["x-account"] = user["id"]
+                await call("DELETE", url + "?version=3", 204)
+                await call("GET", url, 404)

@@ -1,37 +1,44 @@
-"""Create a new account for the legacy journal from the server console only."""
-from contextlib import closing
+"""One-time transfer of the original, pre-account local journal."""
+
 from getpass import getpass
 
-from fastapi import HTTPException
-from pydantic import ValidationError
+from sqlalchemy import inspect, text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
-from .app.auth import Credentials, create_account
-from .app.storage import local_connection
+from .app.core.security import create_user
+from .app.database.session import engine
+from .app.schemas.auth import Credentials
+from .scripts.legacy import import_document
 
 
-def transfer(con, credentials):
-    with con:
-        con.execute("BEGIN IMMEDIATE")
-        legacy = con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='journal'").fetchone()
-        row = legacy and con.execute("SELECT data FROM journal WHERE id=1").fetchone()
+def transfer(target, credentials):
+    if target.dialect.name != "sqlite":
+        raise ValueError("The pre-account import is local only.")
+    with Session(target.execution_options(write=True)) as db, db.begin():
+        row = inspect(db.connection()).has_table("journal") and db.scalar(
+            text("SELECT data FROM journal WHERE id=1")
+        )
         if not row:
             raise ValueError("No unclaimed local journal found.")
-        create_account(con, credentials, row["data"])
-        con.execute("DELETE FROM journal WHERE id=1")
+        user = create_user(db, credentials)
+        import_document(db, user, row)
+        db.execute(text("DELETE FROM journal WHERE id=1"))
 
 
 if __name__ == "__main__":
     email = input("New account email: ").strip()
-    password = getpass("Password (8–256 characters): ")
+    password = getpass("Password (8-256 characters): ")
     if password != getpass("Repeat password: "):
-        raise SystemExit("Passwords differ. No changes made.")
+        raise SystemExit("Passwords differ.")
     try:
-        with closing(local_connection()) as con:
-            transfer(con, Credentials(email=email, password=password))
-    except ValidationError:
-        raise SystemExit("Check email and password length.") from None
-    except HTTPException as exc:
-        raise SystemExit(exc.detail) from None
-    except ValueError as exc:
-        raise SystemExit(str(exc)) from None
+        transfer(engine(), Credentials(email=email, password=password))
+    except IntegrityError:
+        raise SystemExit(
+            "Account already exists or import conflicts with existing records."
+        ) from None
+    except ValueError:
+        raise SystemExit(
+            "Check credentials and unclaimed journal. Nothing was moved."
+        ) from None
     print("Journal transferred. Sign in with your new account.")

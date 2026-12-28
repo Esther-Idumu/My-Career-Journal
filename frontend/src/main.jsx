@@ -1,3 +1,4 @@
+import { currentUser, loadResources } from "./services/journal.js";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import Account from "./components/Account.jsx";
@@ -9,12 +10,9 @@ import "./styles/account.css";
 import "./styles/mobile.css";
 
 const root = createRoot(document.getElementById("root"));
-fetch("/api/journal")
-  .then(async (r) => {
-    if (r.status === 401) return root.render(<Account />);
-    if (!r.ok) throw Error();
-    const { user, journal } = await r.json();
-    if (!user) throw Error();
-    root.render(<App user={user} data={journal} />);
+currentUser()
+  .then(async user => {
+    const data = await loadResources(user);
+    root.render(<App user={user} data={data} />);
   })
-  .catch(() => root.render(<Account unavailable />));
+  .catch(error => root.render(<Account unavailable={error.status !== 401} />));

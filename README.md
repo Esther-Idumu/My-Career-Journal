@@ -17,24 +17,32 @@ frontend/
     assets/
     styles/
     utils/
+    services/
 backend/
   import_journal.py
   requirements.txt
   app/
-    auth.py
-    storage.py
+    core/
+    database/
+    models/
+    schemas/
+    routes/
+    services/
     main.py
-    schemas.py
     reports.py
+  alembic.ini
+  migrations/versions/
+  scripts/
   tests/
     test_main.py
+    test_import.py
 ```
 
 Run all commands from the repository root. Vite builds into frontend/dist. FastAPI serves that folder and keeps journal.sqlite at the repository root so existing journals remain accessible.
 
 ## Run on Windows
 
-Open PowerShell in the project root. This project was built with Node.js 22.18 and Python 3.13.5. If you already completed setup, skip to [Daily use](#daily-use).
+Open PowerShell in the project root. This project was built with Node.js 22.18 and Python 3.13.5. When upgrading from the JSON journal, reinstall backend dependencies, rebuild the frontend and follow step 6 before starting. Once migrated, skip to [Daily use](#daily-use).
 
 ### First-time setup
 
@@ -69,6 +77,28 @@ npm.cmd --prefix frontend ci
 ```powershell
 npm.cmd --prefix frontend run build
 ```
+
+#### 6. Initialize or upgrade the database
+
+Stop the existing server with Ctrl+C. Keep it stopped until the migration finishes. With DATABASE_URL unset, the commands use journal.sqlite in the project root. If the file exists, back it up first in a private location. For a new installation, skip the backup.
+
+```powershell
+Copy-Item -LiteralPath .\journal.sqlite -Destination "$HOME\journal-$(Get-Date -Format yyyyMMdd-HHmmss).sqlite"
+```
+
+Preview the migration and check the row counts. This runs the conversions and validation inside a transaction and rolls back.
+
+```powershell
+python -m backend.scripts.migrate_journal_data --dry-run
+```
+
+Apply the migration after a successful preview.
+
+```powershell
+python -m backend.scripts.migrate_journal_data --apply
+```
+
+Alembic records completed revisions. Running the command again skips completed imports. The API does not run migrations on startup. Existing accounts keep their password hashes, sessions and journal content. Only users of the original account-free app need the separate pre-login import below.
 
 You can now skip straight to [Start the app](#start-the-app) in this terminal.
 
@@ -145,8 +175,9 @@ The repository root contains [vercel.json](./vercel.json). It uses [Vercel Servi
 
 1. Ensure the GitHub branch you import includes vercel.json and the matching backend changes. In Vercel, import **Esther-Idumu/My-Career-Journal** once. If Vercel suggests separate folder projects, choose the full repository. Set **Root Directory** to `./` (the default). Leave project-level framework, install, build and output overrides unset. For an existing project, check its root and remove old folder-specific overrides before redeploying. Keep any existing deployment until the new one is verified.
 2. Connect a dedicated [Postgres database through Vercel Marketplace](https://vercel.com/docs/postgres), such as Neon. Set **DATABASE_URL** to its pooled PostgreSQL connection string with TLS enabled in the backend environment. Use a separate database or branch for previews. Never prefix this variable with VITE_ or paste credentials into source files. The database role needs permission to create the accounts and sessions tables. They are created on first use.
-3. Deploy or redeploy after changing environment variables. Visit the project URL. A signed-out request to `/api/journal` should return HTTP 401 with JSON. A 404 or an HTML page points to routing problems. For HTTP 500 check the backend logs and database configuration.
-4. Register a test account, save an entry, export a PDF and confirm it appears when signing in from another browser. For a personal journal, restrict deployment access before adding real work data. Registration is open to anyone who can access the app.
+3. Before deploying this version, pause writes to the old app and take a provider snapshot. In a private terminal, set DATABASE_URL to the target PostgreSQL connection string using your secret manager. Prefer the direct connection for migrations. Run the dry run and apply commands from step 6 against that database. Check the counts, then clear the variable before returning to local SQLite. Keep credentials out of Git and frontend variables.
+4. Deploy or redeploy after changing environment variables. Visit the project URL. A signed-out request to `/api/me` should return HTTP 401 with JSON. A 404 or an HTML page points to routing problems. For HTTP 500 check the backend logs and database configuration.
+5. Register a test account, save an entry, export a PDF and confirm it appears when signing in from another browser. For a personal journal, restrict deployment access before adding real work data. Registration is open to anyone who can access the app.
 
 The SQLite file is excluded from deployment. A new hosted database starts empty. Existing local accounts and journal entries stay on this computer until migrated separately. The legacy import command only works on local SQLite. Leave DATABASE_URL unset locally to continue using SQLite. Use your database provider's backup tools for hosted data.
 
@@ -154,7 +185,7 @@ The SQLite file is excluded from deployment. A new hosted database starts empty.
 
 Passwords are salted and hashed with scrypt. Journal contents are stored as plain text in SQLite. Treat backups as sensitive because they include all accounts and session records. Follow your employer's rules for storing work information.
 
-FastAPI creates journal.sqlite in this folder. Stop the server and copy that file to a private backup location. To restore, stop the server, preserve a copy of the current database, put the backup back as journal.sqlite and restart. PDF exports contain only daily logs. If another tab saves first, copy your draft before refreshing the stale tab.
+The migration creates journal.sqlite in this folder. Stop the server and copy that file to a private backup location. To restore, stop the server, preserve a copy of the current database, put the backup back as journal.sqlite and restart. PDF exports contain only daily logs. If another tab saves first, copy your draft before refreshing the stale tab.
 
 ## Development
 
@@ -187,8 +218,11 @@ Restart FastAPI after Python changes.
 | frontend/index.html, frontend/src/main.jsx, frontend/src/App.jsx, frontend/src/utils/dates.js | Mount React and implement navigation, forms, search, review scheduling and saves |
 | frontend/src/styles/style.css, frontend/src/assets/hills.svg | Responsive layout, theme colors and original calendar artwork |
 | frontend/src/components/Account.jsx, Artwork.jsx | Sign-in and calendar gallery |
-| backend/app/auth.py, storage.py, backend/import_journal.py | Accounts, sessions, SQLite storage and private journal import |
-| backend/app/main.py, schemas.py, reports.py | Serve the built frontend, read and update the versioned journal at /api/journal and generate PDFs at /api/report using ReportLab |
+| backend/app/core/, database/, models/ | Configuration, authentication helpers, SQLAlchemy connections and relational tables |
+| backend/app/schemas/, routes/, services/ | Pydantic validation, account and journal endpoints, ownership checks and review scheduling |
+| backend/app/main.py, reports.py | Serve the app and generate PDFs at /api/reports/pdf |
+| backend/migrations/, scripts/, import_journal.py | Version the database and import existing journals |
+| frontend/src/services/journal.js | Load resources and save individual changes |
 | frontend/package.json, package-lock.json, vite.config.js | Define scripts, pin JavaScript dependencies and configure the development proxy |
 | backend/requirements.txt | Pin Python runtime and test dependencies |
 | backend/tests/test_main.py | Exercise the API against a temporary database |
@@ -211,3 +245,14 @@ The tests check persistence, conflicting updates, long PDF output and area and d
 ### Check the app in a browser
 
 For a browser smoke test, save two entries in different areas, reload, export just one area and inspect the PDF. Complete a review, edit its questions and check that the previous answers remain. Try a custom accent in both modes and check the week strip at phone width.
+
+## How data is organized
+
+- users and user_sessions store account and session records. The session cookie identifies the signed-in owner.
+- areas store names, tag colors and order. daily_entries, goals and review_checklists reference an area belonging to the same user. Deleting an occupied area requires a destination. Moving items and marking the area deleted happen together.
+- review_questions, review_submissions and review_answers preserve each completion and its question wording. Editing questions leaves previous answers intact.
+- user_preferences and recent_colors store appearance, timezone and up to eight recent colors.
+
+GET /api/me identifies the account. The client loads /api/areas, /api/preferences, /api/goals, /api/reviews and pages of /api/entries. Entry filters include date, area_id, page and limit. The current UI loads every page for local history search. Resource changes carry X-Journal and X-Account headers. PATCH and DELETE require the current record version. A stale write returns HTTP 409. Submit a review with POST /api/reviews/{id}/submissions.
+
+The original accounts and sessions tables stay in place for recovery. The new app never updates them. Protect those tables like backups. To roll back before accepting new writes, stop the app and restore the backup with the matching old application version. If new writes have occurred, preserve the current database and reconcile those changes first. Never run both versions against the same live database.

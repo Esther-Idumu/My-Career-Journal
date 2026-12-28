@@ -1,8 +1,6 @@
 import MobileNavigation, { useMobile } from "./components/MobileNavigation.jsx";
-import AreaEditor, {
-  areaColors,
-  keepAreaColors,
-} from "./components/AreaEditor.jsx";
+import AreaEditor, { areaColors } from "./components/AreaEditor.jsx";
+import { saveItem, saveArea, saveTheme, areaId } from "./services/journal.js";
 import Sidebar, { pages } from "./components/Sidebar.jsx";
 import Calendar from "./components/Calendar.jsx";
 import Appearance from "./components/Appearance.jsx";
@@ -10,13 +8,11 @@ import {
   themeStyle,
   rememberTheme,
   restoreColors,
-  savedJournal,
   navy,
-  recentColors,
 } from "./utils/theme.js";
 import React, { useState, useEffect } from "react";
 import useToday from "./hooks/useToday.js";
-import { shift, fmt } from "./utils/dates.js";
+import { fmt } from "./utils/dates.js";
 import {
   NotebookPen,
   Target,
@@ -31,7 +27,7 @@ import {
 } from "lucide-react";
 
 const initial = {
-  version: 0,
+  preferenceVersion: 1,
   areas: ["Work", "Personal projects", "Learning", "Creative"],
   entries: [],
   goals: [],
@@ -123,34 +119,7 @@ export default function App({ data, user }) {
     wait(true);
     fail("");
     try {
-      const r = await fetch("/api/journal", {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Journal": "1",
-          "X-Account": String(user.id),
-        },
-        body: JSON.stringify({ ...j, ...change }),
-      });
-      if (r.status === 401)
-        throw Error("Session expired. Copy any draft, reload and sign in.");
-      if (!r.ok)
-        throw Error(
-          r.status === 409
-            ? "Changed in another tab. Copy your draft and reload."
-            : "We couldn't save your changes. Please try again.",
-        );
-      set(
-        savedJournal(
-          keepAreaColors(
-            await r.json(),
-            change.areaColors ?? j.areaColors,
-            user.id,
-          ),
-          change.recentColors ?? j.recentColors,
-          user.id,
-        ),
-      );
+      set(await change());
       show("");
       after?.();
     } catch (e) {
@@ -160,10 +129,7 @@ export default function App({ data, user }) {
     }
   }
   function replace(i, v, after) {
-    save(
-      { [key]: i < 0 ? [...list, v] : list.map((x, k) => (k === i ? v : x)) },
-      after,
-    );
+    save(() => saveItem(user, j, key, i, v), after);
   }
   function submit(e) {
     e.preventDefault();
@@ -180,26 +146,24 @@ export default function App({ data, user }) {
         )
       )
         return fail("No entries in that date range and area.");
-      location.href = "/api/report?" + new URLSearchParams(v);
+      if (v.area) v.area_id = areaId(j, v.area);
+      delete v.area;
+      location.href = "/api/reports/pdf?" + new URLSearchParams(v);
       show("");
       return;
     }
     if (appearance)
-      return save({
-        ...draft,
-        recentColors: recentColors(theme.color, j.color, j.recentColors),
-      });
+      return save(() => saveTheme(user, j, theme));
     if (modal === "Complete review") {
       const answers = item.questions.map((q, i) => ({
         q,
         answer: v["answer" + i],
       }));
       if (answers.some((x) => !x.answer)) return fail("Answer each question.");
-      return replace(index, {
-        ...item,
-        history: [{ day: today, answers }, ...item.history],
-        day: shift(today, item.interval, item.unit),
-      });
+      return save(() => saveItem(user, j, key, index, item, {
+        submitted_date: today,
+        answers: answers.map(x => x.answer),
+      }));
     }
     if (!v.title || (entry && !v.notes))
       return fail("Fill in the required fields.");
@@ -461,7 +425,7 @@ export default function App({ data, user }) {
                 onClick={() =>
                   confirm(
                     "Delete " + v.title + " and any associated history?",
-                  ) && save({ [key]: list.filter((_, k) => i !== k) })
+                  ) && replace(i, null)
                 }
               >
                 <Trash2 />
@@ -541,7 +505,7 @@ export default function App({ data, user }) {
                 busy={busy}
                 error={error}
                 onSave={(change, next) =>
-                  save(change, () => {
+                  save(() => saveArea(user, j, modal === "Edit area" ? editingArea : "", change), () => {
                     if (modal === "New area" || area === editingArea)
                       filter(next);
                   })
