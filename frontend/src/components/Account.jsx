@@ -29,14 +29,26 @@ export default function Account({ unavailable = false }) {
   const [register, switchMode] = useState(false),
     [error, fail] = useState(""),
     [busy, wait] = useState(false);
+  const action = register ? "register" : "login";
+  const passwordId = register ? "new-password" : "current-password";
   async function submit(e) {
     e.preventDefault();
+    if (busy) return;
+    const form = e.currentTarget;
+    const email = form.elements.namedItem("email");
+    // Read the actual fields, including fills that didn't dispatch input events.
+    // Remove surrounding whitespace and invisible copy/paste marks only from email.
+    const cleaned = email.value.replace(
+      /^[\s\u200B\u200E\u200F]+|[\s\u200B\u200E\u200F]+$/gu,
+      "",
+    );
+    if (email.value !== cleaned) email.value = cleaned;
+    if (!form.reportValidity()) return;
+    const password = form.elements.namedItem("password").value;
     wait(true);
+    fail("");
     try {
-      await accountRequest(
-        register ? "register" : "login",
-        Object.fromEntries(new FormData(e.target)),
-      );
+      await accountRequest(action, { email: email.value, password });
     } catch (err) {
       fail(
         err instanceof TypeError
@@ -78,10 +90,23 @@ export default function Account({ unavailable = false }) {
                   ? "Start a journal for your work, skills and goals."
                   : "Sign in to continue your journal."}
               </p>
-              <form onSubmit={submit}>
+              <form
+                id={action}
+                method="post"
+                action={"/api/" + action}
+                autoComplete="on"
+                noValidate
+                onSubmit={submit}
+              >
                 <label>
                   Email address
                   <input
+                    id="email"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    inputMode="email"
+                    enterKeyHint="next"
                     type="email"
                     name="email"
                     autoComplete="username"
@@ -91,19 +116,21 @@ export default function Account({ unavailable = false }) {
                   />
                 </label>
                 <div>
-                  <label htmlFor="password">Password</label>
+                  <label htmlFor={passwordId}>Password</label>
                   <div className="password">
                     <input
-                      id="password"
-                      key={String(register)}
+                      id={passwordId}
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      enterKeyHint="go"
+                      key={passwordId}
                       name="password"
                       type={visible ? "text" : "password"}
                       placeholder={
                         register ? "Create a password" : "Enter your password"
                       }
-                      autoComplete={
-                        register ? "new-password" : "current-password"
-                      }
+                      autoComplete={passwordId}
                       minLength={8}
                       maxLength={256}
                       required
@@ -125,7 +152,7 @@ export default function Account({ unavailable = false }) {
                   )}
                 </div>
                 {error && <p role="alert">{error}</p>}
-                <button className="primary" disabled={busy}>
+                <button type="submit" className="primary" disabled={busy}>
                   {register
                     ? busy
                       ? "Creating account..."
