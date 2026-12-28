@@ -32,15 +32,6 @@ export function areaColors(journal, id) {
   );
 }
 
-export function keepAreaColors(response, colors, id) {
-  const key = "area-colors-" + id;
-  try {
-    if (response.areaColors) localStorage.removeItem(key);
-    else localStorage.setItem(key, JSON.stringify(colors));
-  } catch {}
-  return { ...response, areaColors: response.areaColors ?? colors };
-}
-
 export default function AreaEditor({ journal, original, onSave, busy, error }) {
   const { areas, areaColors: colors } = journal;
   const [name, rename] = useState(original);
@@ -72,23 +63,7 @@ export default function AreaEditor({ journal, original, onSave, busy, error }) {
         ))
     )
       return warn("Enter a unique area name.");
-    const updated = deleting
-      ? others
-      : original
-        ? areas.map((a) => (a === original ? next : a))
-        : [...areas, next];
-    const change = {
-      areas: updated,
-      areaColors: Object.fromEntries(
-        updated.map((a) => [a, !deleting && a === next ? color : colors[a]]),
-      ),
-    };
-    if (original && next !== original) {
-      for (const key of groups)
-        change[key] = journal[key].map((x) =>
-          x.area === original ? { ...x, area: next } : x,
-        );
-    }
+    const change = { name: next, color, deleting };
     onSave(change, next);
   }
   return (
