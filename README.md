@@ -256,3 +256,19 @@ For a browser smoke test, save two entries in different areas, reload, export ju
 GET /api/me identifies the account. The client loads /api/areas, /api/preferences, /api/goals, /api/reviews and pages of /api/entries. Entry filters include date, area_id, page and limit. The current UI loads every page for local history search. Resource changes carry X-Journal and X-Account headers. PATCH and DELETE require the current record version. A stale write returns HTTP 409. Submit a review with POST /api/reviews/{id}/submissions.
 
 The original accounts and sessions tables stay in place for recovery. The new app never updates them. Protect those tables like backups. To roll back before accepting new writes, stop the app and restore the backup with the matching old application version. If new writes have occurred, preserve the current database and reconcile those changes first. Never run both versions against the same live database.
+
+## Input validation
+
+React checks form fields before submitting. FastAPI enforces the write rules independently. Keep the limits in `frontend/src/utils/validation.js` aligned with `backend/app/schemas/`. Existing longer records remain readable. Shorten oversized fields before resaving an edited record.
+
+| Input | Limit |
+|---|---|
+| Email and password | 254 characters for email, 8 to 256 for password |
+| Area name and title | 50 and 255 characters respectively |
+| Daily work description | 20,000 characters |
+| Next steps, goal description and each review answer | 10,000 characters each |
+| Checklist | Up to 50 questions of 500 characters each |
+| History search | 200 characters |
+| PDF export | 500 entries and 500,000 combined title, description and next-step characters per report |
+
+Use smaller date ranges or filter by area for larger reports. Requests with invalid fields return HTTP 422 without echoing the submitted values. JSON bodies are limited to 256 KiB, or 2 MiB for review submissions. Oversized reports and request bodies return HTTP 413. No database migration is required for these validation changes.

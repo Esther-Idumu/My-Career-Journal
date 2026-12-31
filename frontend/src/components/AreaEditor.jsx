@@ -1,3 +1,4 @@
+import { limits, textError, validColor } from "../utils/validation.js";
 import React, { useState } from "react";
 import { Check, Trash2 } from "lucide-react";
 import ColorWheel from "./ColorWheel.jsx";
@@ -53,6 +54,11 @@ export default function AreaEditor({ journal, original, onSave, busy, error }) {
   function submit(e) {
     e.preventDefault();
     const next = deleting ? destination : name.trim();
+    if (!deleting) {
+      const issue = textError(next, "an area name", limits.area, true, true);
+      if (issue) return warn(issue);
+      if (!validColor(color)) return warn("Choose a valid tag color.");
+    }
     if (needsTarget && !others.includes(next))
       return warn("Choose another area first.");
     if (
@@ -107,7 +113,7 @@ export default function AreaEditor({ journal, original, onSave, busy, error }) {
             <input
               required
               autoFocus
-              maxLength={50}
+              maxLength={limits.area}
               placeholder="e.g. Animation"
               value={name}
               onChange={(e) => {

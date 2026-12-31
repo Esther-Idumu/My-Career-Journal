@@ -1,6 +1,8 @@
+import { limits, textError, itemError, reportError, validColor } from "./utils/validation.js";
+import { validArtwork } from "./components/Artwork.jsx";
 import MobileNavigation, { useMobile } from "./components/MobileNavigation.jsx";
 import AreaEditor, { areaColors } from "./components/AreaEditor.jsx";
-import { saveItem, saveArea, saveTheme, areaId } from "./services/journal.js";
+import { downloadReport, saveItem, saveArea, saveTheme, areaId } from "./services/journal.js";
 import Sidebar, { pages } from "./components/Sidebar.jsx";
 import Calendar from "./components/Calendar.jsx";
 import Appearance from "./components/Appearance.jsx";
@@ -133,40 +135,43 @@ export default function App({ data, user }) {
   }
   function submit(e) {
     e.preventDefault();
+    if (busy) return;
     const f = new FormData(e.target),
       v = Object.fromEntries(f);
     for (const k in v) v[k] = v[k].trim();
     if (modal === "Export PDF") {
-      if (
-        !j.entries.some(
-          (x) =>
-            x.day >= v.start &&
-            x.day <= v.end &&
-            (!v.area || x.area === v.area),
-        )
-      )
-        return fail("No entries in that date range and area.");
+      const issue = reportError(v, j);
+      if (issue) return fail(issue);
       if (v.area) v.area_id = areaId(j, v.area);
       delete v.area;
-      location.href = "/api/reports/pdf?" + new URLSearchParams(v);
-      show("");
-      return;
+      return save(async () => {
+        await downloadReport(user, v);
+        return j;
+      });
     }
-    if (appearance)
+    if (appearance) {
+      if (!validColor(theme.color)) return fail("Choose a valid accent color.");
+      if (!validArtwork(theme.scene, theme.palette)) return fail("Choose a supported scene and palette.");
       return save(() => saveTheme(user, j, theme));
+    }
     if (modal === "Complete review") {
       const answers = item.questions.map((q, i) => ({
         q,
         answer: v["answer" + i],
       }));
-      if (answers.some((x) => !x.answer)) return fail("Answer each question.");
+      if (answers.length > limits.questions) return fail("Edit this checklist to use at most 50 questions.");
+      for (const [i, row] of answers.entries()) {
+        const issue = textError(row.answer, "answer " + (i + 1), limits.details);
+        if (issue) {
+          e.currentTarget.elements.namedItem("answer" + i)?.focus();
+          return fail(issue);
+        }
+      }
       return save(() => saveItem(user, j, key, index, item, {
         submitted_date: today,
         answers: answers.map(x => x.answer),
       }));
     }
-    if (!v.title || (entry && !v.notes))
-      return fail("Fill in the required fields.");
     if (page === 3) {
       v.questions = v.questions
         .split("\n")
@@ -176,6 +181,8 @@ export default function App({ data, user }) {
       v.interval = Number(v.interval);
       v.history = item.history || [];
     }
+    const issue = itemError(v, key, j.areas);
+    if (issue) return fail(issue);
     replace(index, { ...item, ...v }, () => {
       if (entry) pick(v.day);
       if (area) filter(v.area);
@@ -199,7 +206,7 @@ export default function App({ data, user }) {
   const dateField = (label, name, value) => (
     <label>
       {label}
-      <input required type="date" name={name} defaultValue={value} />
+      <input required type="date" min="0001-01-01" max="9999-12-31" name={name} defaultValue={value} />
     </label>
   );
   const editor = (
@@ -345,7 +352,7 @@ export default function App({ data, user }) {
           <label className="search">
             <Search />
             <input
-              type="search"
+              type="search" maxLength={limits.search}
               placeholder="Search entries or dates…"
               value={query}
               onChange={(e) => search(e.target.value)}

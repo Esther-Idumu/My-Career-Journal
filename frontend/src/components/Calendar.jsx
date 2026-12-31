@@ -1,3 +1,4 @@
+import { validDay } from "../utils/validation.js";
 import React from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Image } from "lucide-react";
 import { date, shift, fmt, relativeDate } from "../utils/dates.js";
@@ -28,10 +29,10 @@ export default function Calendar({ day, today, pick, j, area, open }) {
             <CalendarDays />
             {fmt(day, { month: "long", year: "numeric" })}
             <input
-              type="date"
+              type="date" min="0001-01-01" max="9999-12-31"
               aria-label="Choose date"
               value={day}
-              onChange={(e) => e.target.value && pick(e.target.value)}
+              onChange={(e) => validDay(e.target.value) && pick(e.target.value)}
               onClick={(e) => e.target.showPicker?.()}
             />
           </label>
@@ -42,16 +43,17 @@ export default function Calendar({ day, today, pick, j, area, open }) {
           >
             {relative}
           </button>
-          <button title="Previous week" onClick={() => pick(shift(day, -7))}>
+          <button title="Previous week" disabled={!validDay(shift(day,-7))} onClick={() => pick(shift(day, -7))}>
             <ChevronLeft />
           </button>
-          <button title="Next week" onClick={() => pick(shift(day, 7))}>
+          <button title="Next week" disabled={!validDay(shift(day,7))} onClick={() => pick(shift(day, 7))}>
             <ChevronRight />
           </button>
         </section>
         <div className="days">
           {Array.from({ length: 7 }, (_, i) => {
             const d = shift(monday, i);
+            if (!validDay(d)) return <span key={i} />;
             return (
               <button
                 key={d}

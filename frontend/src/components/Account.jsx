@@ -1,3 +1,4 @@
+import { accountError } from "../utils/validation.js";
 import { loginTheme, themeStyle } from "../utils/theme.js";
 import React, { useState } from "react";
 import { BookOpen, Eye, EyeOff, ArrowRight } from "lucide-react";
@@ -45,6 +46,8 @@ export default function Account({ unavailable = false }) {
     if (email.value !== cleaned) email.value = cleaned;
     if (!form.reportValidity()) return;
     const password = form.elements.namedItem("password").value;
+    const issue = accountError(email.value, password, register);
+    if (issue) return fail(issue);
     wait(true);
     fail("");
     try {

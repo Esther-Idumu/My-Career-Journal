@@ -50,6 +50,12 @@ class JournalTests(unittest.IsolatedAsyncioTestCase):
                 await call(
                     "POST", "register", 422, email=account["email"], password="testpas"
                 )
+                bad = await client.post(
+                    "register", json={**account, "password": "private"}
+                )
+                self.assertEqual(bad.status_code, 422)
+                self.assertNotIn("private", bad.text)
+                await call("POST", "register", 413, **account, extra="a" * 270000)
                 await call("POST", "register", **account)
                 user = await call("GET", "me")
                 client.headers["x-account"] = user["id"]
@@ -66,7 +72,32 @@ class JournalTests(unittest.IsolatedAsyncioTestCase):
                     description="Test <example>\n" * 150,
                     next_steps="Release",
                 )
+                for path in (
+                    "entries?date=0",
+                    "entries?limit=201",
+                    "entries?page=0",
+                    "reports/pdf?start=2027-01-02&end=2027-01-01",
+                ):
+                    await call("GET", path, 422)
+                await call(
+                    "POST",
+                    "goals",
+                    422,
+                    **common,
+                    start_date="2027-02-01",
+                    target_date=day,
+                )
+                await call("POST", "entries", 422, **entry, owner=user["id"])
+                await call("POST", "entries", 422, **{**entry, "description": " "})
+                await call(
+                    "PATCH", "preferences", 422, version=1, calendar_scene="invalid"
+                )
+                self.assertEqual(await call("GET", "entries"), [])
+                entry["description"] += "O'Brien wrote SELECT * FROM logs; " + chr(
+                    0x1F4D3
+                )
                 created = await call("POST", "entries", **entry)
+                self.assertEqual(created["description"], entry["description"])
                 url = "entries/" + created["id"]
                 await call("PATCH", url, version=1, title="Updated")
                 await call("PATCH", url, 409, version=1, title="Stale")

@@ -9,12 +9,17 @@ async function request(path, user, method = "GET", payload) {
     body: JSON.stringify(payload),
   });
   if (!response.ok) {
-    const message = {
+    let message = {
       401: "Session expired. Copy any draft, reload and sign in.",
       404: "This item is no longer available. Reload your journal.",
       409: "Conflicting changes. Copy your draft and reload.",
+      413: "Too much data. Reduce the size and try again.",
       422: "Check the fields and try again.",
     }[response.status];
+    if (response.status === 422 && response.json) {
+      const issue = await response.json().catch(() => null);
+      if (issue?.field) message = "Check " + issue.field.replaceAll("_", " ") + " and try again.";
+    }
     throw Object.assign(new Error(message || "Unable to reach your journal. Please try again."), { status: response.status });
   }
   if (response.status !== 204) return response.json();
@@ -145,4 +150,18 @@ export async function saveItem(user, j, key, index, value, submission) {
     : await request(path, user, old ? "PATCH" : "POST", fields(j, key, old, value));
   const item = fromRow(key, row, new Map(j.areaRecords.map(a => [a.id, a.name])));
   return { ...j, [key]: old ? list.map(x => x === old ? item : x) : [...list, item] };
+}
+
+export async function downloadReport(user, params) {
+  const response = await fetch("/api/reports/pdf?" + new URLSearchParams(params), {
+    headers: { "X-Account": String(user.id) },
+  });
+  if (response.status === 413) throw Error("Report too large. Choose a smaller date range or area.");
+  if (!response.ok || !response.headers.get("content-type")?.startsWith("application/pdf"))
+    throw Error("Unable to export this report. Check your dates and reload if needed.");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(await response.blob());
+  link.download = "journal-" + params.start + "-" + params.end + ".pdf";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
 }

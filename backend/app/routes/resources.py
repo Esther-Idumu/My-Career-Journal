@@ -1,4 +1,3 @@
-from datetime import date
 from typing import Annotated
 from uuid import UUID
 
@@ -56,7 +55,11 @@ def edit_area(id: UUID, payload: dto.AreaPatch, user: Owner, db: DB):
 
 @router.delete("/areas/{id}", status_code=204)
 def delete_area(
-    id: UUID, version: int, user: Owner, db: DB, move_to: UUID | None = None
+    id: UUID,
+    version: Annotated[int, Query(ge=1)],
+    user: Owner,
+    db: DB,
+    move_to: UUID | None = None,
 ):
     row = owned(db, Area, user.id, id)
     bump(row, version)
@@ -93,8 +96,8 @@ def entries(
     user: Owner,
     db: DB,
     area_id: UUID | None = None,
-    day: Annotated[date | None, Query(alias="date")] = None,
-    page: Annotated[int, Query(ge=1)] = 1,
+    day: Annotated[dto.Day | None, Query(alias="date")] = None,
+    page: Annotated[int, Query(ge=1, le=1000000)] = 1,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ):
     stmt = active(Entry, user.id)
@@ -136,7 +139,11 @@ def submit(
 
 
 @router.get("/reports/pdf")
-def report(start: date, end: date, user: Owner, db: DB, area_id: UUID | None = None):
+def report(
+    start: dto.Day, end: dto.Day, user: Owner, db: DB, area_id: UUID | None = None
+):
+    if end < start:
+        raise HTTPException(422, "End date must be on or after start date.")
     area = owned(db, Area, user.id, area_id).name if area_id else ""
     stmt = (
         active(Entry, user.id)
@@ -147,6 +154,16 @@ def report(start: date, end: date, user: Owner, db: DB, area_id: UUID | None = N
     )
     if area_id:
         stmt = stmt.where(Entry.area_id == area_id)
+    # Bound report generation before loading entry bodies into Python.
+    sizes = stmt.with_only_columns(
+        func.length(Entry.title)
+        + func.length(Entry.description)
+        + func.length(Entry.next_steps),
+        maintain_column_froms=True,
+    ).limit(501)
+    lengths = db.scalars(sizes).all()
+    if len(lengths) > 500 or sum(lengths) > 500000:
+        raise HTTPException(413, "Report too large. Choose a smaller range or area.")
     items = [
         {
             "area": name,
@@ -190,7 +207,7 @@ def patch_entries(id: UUID, payload: dto.EntryPatch, user: Owner, db: DB):
 
 
 @router.delete("/entries/{id}", status_code=204)
-def delete_entries(id: UUID, version: int, user: Owner, db: DB):
+def delete_entries(id: UUID, version: Annotated[int, Query(ge=1)], user: Owner, db: DB):
     row = owned(db, Entry, user.id, id)
     bump(row, version)
     row.deleted_at = now()
@@ -224,7 +241,7 @@ def patch_goals(id: UUID, payload: dto.GoalPatch, user: Owner, db: DB):
 
 
 @router.delete("/goals/{id}", status_code=204)
-def delete_goals(id: UUID, version: int, user: Owner, db: DB):
+def delete_goals(id: UUID, version: Annotated[int, Query(ge=1)], user: Owner, db: DB):
     row = owned(db, Goal, user.id, id)
     bump(row, version)
     row.deleted_at = now()
@@ -259,7 +276,7 @@ def patch_reviews(id: UUID, payload: dto.ReviewPatch, user: Owner, db: DB):
 
 
 @router.delete("/reviews/{id}", status_code=204)
-def delete_reviews(id: UUID, version: int, user: Owner, db: DB):
+def delete_reviews(id: UUID, version: Annotated[int, Query(ge=1)], user: Owner, db: DB):
     row = owned(db, Checklist, user.id, id)
     bump(row, version)
     row.deleted_at = now()
