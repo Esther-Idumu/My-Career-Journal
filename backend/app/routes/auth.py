@@ -8,7 +8,7 @@ from ..core.security import COOKIE, TTL, authenticate, create_user, digest, new_
 from ..database.base import now
 from ..models.account import LoginSession, Preference
 from ..models.journal import Area
-from ..schemas.auth import Credentials
+from ..schemas.auth import Credentials, Registration
 from ..services.journal import COLORS, DEFAULT_AREAS
 from .dependencies import DB
 
@@ -42,7 +42,7 @@ def start(db, user, request, response):
 
 
 @router.post("/register")
-def register(credentials: Credentials, request: Request, response: Response, db: DB):
+def register(credentials: Registration, request: Request, response: Response, db: DB):
     user = create_user(db, credentials)
     db.add(Preference(user_id=user.id))
     for i, name in enumerate(DEFAULT_AREAS):

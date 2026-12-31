@@ -25,6 +25,7 @@ const scenes = [
   "Abstract",
   "Plain",
 ];
+export const validArtwork = (scene, palette) => scenes.includes(scene) && Object.hasOwn(palettes, palette);
 const repeat = (n, draw) =>
   Array.from({ length: n }, (_, i) => <g key={i}>{draw(i)}</g>);
 

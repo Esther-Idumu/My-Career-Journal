@@ -1,6 +1,6 @@
 const iso = (d) =>
   [
-    d.getFullYear(),
+    String(d.getFullYear()).padStart(4, "0"),
     String(d.getMonth() + 1).padStart(2, "0"),
     String(d.getDate()).padStart(2, "0"),
   ].join("-");
