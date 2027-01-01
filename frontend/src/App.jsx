@@ -1,3 +1,4 @@
+import Reviews, { ChecklistFields, ReviewAnswers } from "./components/Reviews.jsx";
 import Roadmaps from "./components/Roadmap.jsx";
 import Goals from "./components/Goals.jsx";
 import GoalFields from "./components/GoalFields.jsx";
@@ -28,7 +29,6 @@ import {
   X,
   Pencil,
   Trash2,
-  ArrowRight,
 } from "lucide-react";
 
 const initial = {
@@ -45,12 +45,6 @@ const initial = {
 };
 const names = ["entry", "entry", "goal", "checklist", "goal"];
 const lists = ["entries", "entries", "goals", "reviews", "goals"];
-const suggestions = [
-  "What did I accomplish?",
-  "What challenged me?",
-  "What did I learn?",
-  "What will I focus on next?",
-];
 function loadJournal(data) {
   if (!data) return initial;
   const legacy = !data.recentColors;
@@ -178,13 +172,8 @@ export default function App({ data, user }) {
       }));
     }
     if (page === 3) {
-      v.questions = v.questions
-        .split("\n")
-        .map((x) => x.trim())
-        .filter(Boolean);
-      if (!v.questions.length) return fail("Add at least one question.");
+      v.questions = f.getAll("questions").map(q => q.trim());
       v.interval = Number(v.interval);
-      v.history = item.history || [];
     }
     const issue = itemError(v, key, j.areas);
     if (issue) return fail(issue);
@@ -220,9 +209,9 @@ export default function App({ data, user }) {
       {key === "goals" ? <GoalFields item={modal==="New subgoal"?draft:item} initialArea={area} areas={j.areas} goals={j.goals} today={today} /> : <>
       {areaField()}
       {dateField(
-        entry ? "Date" : "Next review",
+        "Date",
         "day",
-        item.day || (entry ? day : today),
+        item.day || day,
       )}
       </>}
       <label className="wide">
@@ -235,45 +224,10 @@ export default function App({ data, user }) {
           placeholder={
             entry
               ? "What did you work on?"
-              : key === "goals"
-                ? "What do you want to achieve?"
-                : "Weekly reflection"
+              : "What do you want to achieve?"
           }
         />
       </label>
-      {page === 3 ? (
-        <>
-          <label>
-            Repeat every
-            <input
-              name="interval"
-              type="number"
-              min="1"
-              max="365"
-              required
-              defaultValue={item.interval || 1}
-            />
-          </label>
-          <label>
-            Interval
-            <select name="unit" defaultValue={item.unit || "weeks"}>
-              {["days", "weeks", "months"].map((u) => (
-                <option key={u}>{u}</option>
-              ))}
-            </select>
-          </label>
-          <label className="wide">
-            Questions · one per line
-            <textarea
-              rows="6"
-              required
-              name="questions"
-              defaultValue={(item.questions || suggestions).join("\n")}
-            />
-          </label>
-        </>
-      ) : (
-        <>
           <label className="wide">
             {entry ? "Work and accomplishments" : "Plan and progress"}
             <textarea
@@ -290,8 +244,6 @@ export default function App({ data, user }) {
               <textarea name="next" defaultValue={item.next} />
             </label>
           )}
-        </>
-      )}
     </>
   );
   const mobile = useMobile();
@@ -418,7 +370,8 @@ export default function App({ data, user }) {
           </article>
         )}
         {page===2 && visible.length>0 && <Goals items={visible} colors={j.areaColors} today={today} open={open} replace={replace} busy={busy}/> }
-        {key!=="goals" && visible.map(({ i, ...v }) => (
+        {page===3 && visible.length>0 && <Reviews items={visible} colors={j.areaColors} today={today} open={open} replace={replace} busy={busy} />}
+        {entry && visible.map(({ i, ...v }) => (
           <article key={i}>
             <section>
               <span
@@ -456,34 +409,6 @@ export default function App({ data, user }) {
                 <br />
                 {v.next}
               </p>
-            )}
-            {page === 3 && (
-              <>
-                <p>
-                  Every {v.interval}{" "}
-                  {v.interval === 1 ? v.unit.slice(0, -1) : v.unit} ·{" "}
-                  {v.day <= today ? "Due" : "Next review"} {v.day}
-                </p>
-                <button
-                  className="outline"
-                  onClick={() => open("Complete review", i)}
-                >
-                  Review now
-                  <ArrowRight />
-                </button>
-                {v.history.map((h, k) => (
-                  <details key={k}>
-                    <summary>Reviewed {h.day}</summary>
-                    {h.answers.map(({ q, answer }, n) => (
-                      <p key={n}>
-                        <strong>{q}</strong>
-                        <br />
-                        {answer}
-                      </p>
-                    ))}
-                  </details>
-                ))}
-              </>
             )}
           </article>
         ))}
@@ -535,12 +460,9 @@ export default function App({ data, user }) {
                     art={modal === "Artwork"}
                   />
                 ) : modal === "Complete review" ? (
-                  item.questions.map((q, i) => (
-                    <label className="wide" key={i}>
-                      {q}
-                      <textarea required name={"answer" + i} />
-                    </label>
-                  ))
+                  <ReviewAnswers item={item} today={today} />
+                ) : page === 3 ? (
+                  <ChecklistFields item={modal==="Duplicate checklist"?draft:item} areas={j.areas} area={area} today={today} checklists={j.reviews}/>
                 ) : (
                   editor
                 )}
@@ -550,7 +472,7 @@ export default function App({ data, user }) {
                   </p>
                 )}
                 <button className="primary wide" disabled={busy}>
-                  {modal === "Export PDF" ? "Download PDF" : "Save"}
+                  {modal === "Export PDF" ? "Download PDF" : modal === "Complete review" ? "Save review" : page===3 && !appearance && !areaModal ? "Save checklist" : "Save"}
                 </button>
               </form>
             )}

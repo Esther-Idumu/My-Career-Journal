@@ -100,7 +100,7 @@ function fromRow(key, row, names) {
     ...common, day: row.next_review_date, interval: row.interval_value,
     unit: row.interval_unit, questions: row.questions,
     history: row.history.map(s => ({
-      day: s.submitted_date,
+      id: s.id, title: s.checklist_title, day: s.submitted_date,
       answers: s.answers.map(a => ({ q: a.question_snapshot, answer: a.answer })),
     })),
   };

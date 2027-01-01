@@ -160,6 +160,29 @@ def add_submission(db, row, day, pairs, legacy=False):
         )
 
 
+def next_review_date(due, submitted, interval, unit):
+    """Skip missed dates and preserve the planned cadence on extra reviews."""
+    if submitted < due:
+        return due
+    if unit != "months":
+        step = timedelta(**{unit: interval})
+        return due + ((submitted - due) // step + 1) * step
+
+    def after(months):
+        years, month = divmod(due.month - 1 + months, 12)
+        year = due.year + years
+        end = monthrange(year, month + 1)[1]
+        at_end = due.day == monthrange(due.year, due.month)[1]
+        return due.replace(
+            year=year, month=month + 1, day=end if at_end else min(due.day, end)
+        )
+
+    elapsed = (submitted.year - due.year) * 12 + submitted.month - due.month
+    offset = elapsed // interval * interval
+    candidate = after(offset)
+    return candidate if candidate > submitted else after(offset + interval)
+
+
 def submit_review(db, row, payload):
     bump(row, payload.version)
     prompts = questions(db, row)
@@ -167,16 +190,10 @@ def submit_review(db, row, payload):
         raise HTTPException(422, "Answer each active question.")
     day = payload.submitted_date
     add_submission(db, row, day, zip(prompts, payload.answers))
-    n = row.interval_value
     try:
-        if row.interval_unit == "months":
-            years, m = divmod(day.month - 1 + n, 12)
-            year = day.year + years
-            row.next_review_date = day.replace(
-                year=year, month=m + 1, day=min(day.day, monthrange(year, m + 1)[1])
-            )
-        else:
-            row.next_review_date = day + timedelta(**{row.interval_unit: n})
+        row.next_review_date = next_review_date(
+            row.next_review_date, day, row.interval_value, row.interval_unit
+        )
     except (OverflowError, ValueError):
         raise HTTPException(422, "Review date out of range.") from None
 
@@ -234,7 +251,7 @@ def reviews(db, rows):
 def validate_item(db, row):
     owned(db, Area, row.user_id, row.area_id)
     if isinstance(row, Goal):
-        validate_goal(db,row)
+        validate_goal(db, row)
         if row.status == "completed":
             row.completed_at = row.completed_at or now()
         else:

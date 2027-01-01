@@ -41,7 +41,7 @@ export function itemError(v, group, areas) {
         !["days", "weeks", "months"].includes(v.unit))
       return "Choose a whole interval from 1 to 365 days, weeks or months.";
     if (!v.questions.length || v.questions.length > limits.questions)
-      return "Enter 1 to 50 questions, one per line.";
+      return "Enter 1 to 50 questions.";
     return v.questions.map((q, i) => textError(q, "question " + (i + 1), limits.question, true, true)).find(Boolean);
   }
   if (group === "goals") {
