@@ -9,6 +9,7 @@ from ..models.account import Preference, RecentColor
 from ..models.journal import Area, Entry, Goal
 from ..models.review import Answer, Checklist, Question, Submission
 from ..schemas.resources import PreferenceOut, ReviewOut, SubmissionOut
+from .goals import validate_goal
 
 DEFAULT_AREAS = ["Work", "Personal projects", "Learning", "Creative"]
 COLORS = [
@@ -233,8 +234,7 @@ def reviews(db, rows):
 def validate_item(db, row):
     owned(db, Area, row.user_id, row.area_id)
     if isinstance(row, Goal):
-        if row.start_date and row.target_date < row.start_date:
-            raise HTTPException(422, "Target date precedes start date.")
+        validate_goal(db,row)
         if row.status == "completed":
             row.completed_at = row.completed_at or now()
         else:

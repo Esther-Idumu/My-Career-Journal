@@ -1,3 +1,5 @@
+import Goals from "./components/Goals.jsx";
+import GoalFields from "./components/GoalFields.jsx";
 import { limits, textError, itemError, reportError, validColor } from "./utils/validation.js";
 import { validArtwork } from "./components/Artwork.jsx";
 import MobileNavigation, { useMobile } from "./components/MobileNavigation.jsx";
@@ -111,8 +113,8 @@ export default function App({ data, user }) {
 
   const [editingArea, manage] = useState("");
   const areaModal = modal === "New area" || modal === "Edit area";
-  function open(type, i = -1) {
-    preview({});
+  function open(type, i = -1, seed = {}) {
+    preview(seed);
     edit(i);
     show(type);
     fail("");
@@ -211,12 +213,14 @@ export default function App({ data, user }) {
   );
   const editor = (
     <>
+      {page === 2 ? <GoalFields item={modal==="New subgoal"?draft:item} initialArea={area} areas={j.areas} goals={j.goals} today={today} /> : <>
       {areaField()}
       {dateField(
-        entry ? "Date" : page === 2 ? "Target date" : "Next review",
+        entry ? "Date" : "Next review",
         "day",
         item.day || (entry ? day : today),
       )}
+      </>}
       <label className="wide">
         Title
         <input
@@ -408,7 +412,8 @@ export default function App({ data, user }) {
             )}
           </article>
         )}
-        {visible.map(({ i, ...v }) => (
+        {page===2 && visible.length>0 && <Goals items={visible} colors={j.areaColors} today={today} open={open} replace={replace} busy={busy}/> }
+        {page!==2 && visible.map(({ i, ...v }) => (
           <article key={i}>
             <section>
               <span
@@ -446,17 +451,6 @@ export default function App({ data, user }) {
                 <br />
                 {v.next}
               </p>
-            )}
-            {page === 2 && (
-              <label className="row">
-                <input
-                  type="checkbox"
-                  disabled={busy}
-                  checked={!!v.done}
-                  onChange={() => replace(i, { ...v, done: !v.done })}
-                />
-                {v.done ? "Completed" : "Mark complete"} · Target {v.day}
-              </label>
             )}
             {page === 3 && (
               <>

@@ -3,6 +3,7 @@ from uuid import UUID
 
 from sqlalchemy import (
     CheckConstraint,
+    ForeignKey,
     ForeignKeyConstraint,
     Index,
     String,
@@ -28,7 +29,6 @@ class Area(Owned, Base):
             "user_id",
             "name_key",
             unique=True,
-            sqlite_where=text("deleted_at IS NULL"),
             postgresql_where=text("deleted_at IS NULL"),
         ),
     )
@@ -57,6 +57,11 @@ class Entry(Item, Base):
 
 class Goal(Item, Base):
     __tablename__ = "goals"
+    period_type: Mapped[str] = mapped_column(String(12), server_default="custom")
+    priority: Mapped[str] = mapped_column(String(8), server_default="medium")
+    parent_goal_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("goals.id", name="goal_parent_fk")
+    )
     description: Mapped[str] = mapped_column(default="")
     start_date: Mapped[date | None]
     target_date: Mapped[date]
@@ -67,6 +72,7 @@ class Goal(Item, Base):
         CheckConstraint(
             "status IN ('not_started','in_progress','completed','paused','cancelled')"
         ),
+        Index("goal_parent", "user_id", "parent_goal_id"),
         Index("goal_target", "user_id", "target_date"),
         Index("goal_status", "user_id", "status"),
     )

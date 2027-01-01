@@ -44,7 +44,10 @@ export function itemError(v, group, areas) {
       return "Enter 1 to 50 questions, one per line.";
     return v.questions.map((q, i) => textError(q, "question " + (i + 1), limits.question, true, true)).find(Boolean);
   }
-  if (group === "goals") return textError(v.notes, "plan and progress", limits.details, false);
+  if (group === "goals") {
+    if (v.start && (!validDay(v.start) || v.start > v.day)) return "Start date must be on or before the target date.";
+    return textError(v.notes, "plan and progress", limits.details, false);
+  }
   return textError(v.notes, "work and accomplishments", limits.notes) ||
     textError(v.next, "next steps", limits.details, false);
 }

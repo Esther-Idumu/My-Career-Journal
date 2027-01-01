@@ -1,30 +1,24 @@
 import json
-import tempfile
 import unittest
-from pathlib import Path
 
-from sqlalchemy import URL, inspect, select, text
+from sqlalchemy import inspect, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.app.core.security import authenticate, create_user, derive, digest
-from backend.app.database.session import make_engine
 from backend.app.models.account import LoginSession
 from backend.app.models.journal import Area
 from backend.app.schemas.auth import Credentials
 from backend.import_journal import transfer
 from backend.scripts.migrate_journal_data import migrate
+from backend.tests.postgres import temporary_engine
 
 first = Credentials(email="first@example.org", password="test password 1")
 
 
 class ImportTest(unittest.TestCase):
     def setUp(self):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.target = make_engine(
-            URL.create("sqlite", database=str(Path(folder.name) / "test.sqlite"))
-        )
+        self.target = temporary_engine()
         self.addCleanup(self.target.dispose)
 
     def test_private_transfer(self):
@@ -122,6 +116,7 @@ class ImportTest(unittest.TestCase):
                 "Previous?",
             )
             self.assertEqual(db.scalar(text("SELECT status FROM goals")), "completed")
+            self.assertEqual(db.scalar(text("SELECT period_type FROM goals")), "custom")
 
     def test_invalid_data_rolls_back(self):
         with self.target.begin() as con:
