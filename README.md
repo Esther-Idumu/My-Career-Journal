@@ -338,3 +338,11 @@ Choose **Goals ? New goal**. Daily goals cover one date. Weekly goals run Monday
 Use **Add subgoal** on a card or select an existing parent in the same area. Parent and child periods can overlap calendar boundaries. Deleting a parent makes its immediate children independent. To move a parent to another area, detach its children first.
 
 The dashboard calculates progress from the lowest-level goals, giving each equal weight and skipping cancelled branches. Paused work still counts. A parent with active children shows automatic progress. When no active children remain, it uses its own saved status. Overdue is calculated using the device's local date. Filter by area, period, priority, status or a date inside the goal period. A custom goal without a start date matches its deadline only.
+
+## Roadmaps
+
+Open **Roadmaps** in the sidebar or mobile navigation. Choose an independent goal or use **New goal** to create one. Switch between **Map** and **List** to see the same milestones. The area filter applies to both views.
+
+Use **Add milestone** to create a direct subgoal. Expand a milestone and select **Add task** to create a goal beneath it. Deeper levels appear as a checklist of the lowest-level goals. A goal without subgoals can be completed directly. Cancelled branches are excluded. Checkboxes update the same records used by Goals. Use Goals to edit or delete them.
+
+**Explore sample** displays an animation roadmap. This sample also appears when the selected area has no eligible goals. Its checkboxes reset when you leave Roadmaps and never write to the database. The roadmap view uses the existing goal schema from revision 0004.

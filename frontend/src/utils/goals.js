@@ -76,3 +76,20 @@ export function parentChoices(goals, item, area) {
     return g.area === area && !excluded.has(g.id);
   });
 }
+
+export function subgoalSeed(goal) {
+  const smaller = {
+    yearly: "quarterly",
+    quarterly: "monthly",
+    monthly: "weekly",
+    weekly: "daily",
+    daily: "daily",
+  };
+  return {
+    parent: goal.id,
+    area: goal.area,
+    period: smaller[goal.period] || "custom",
+    start: goal.start || goal.day,
+    day: goal.day,
+  };
+}

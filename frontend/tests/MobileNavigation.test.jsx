@@ -38,13 +38,15 @@ const tap = (name) => fireEvent.click(screen.getByRole("button", { name }));
 
 test("mobile pages remain available with the desktop sidebar collapsed", () => {
   const tabs = screen.getByRole("navigation", { name: "Journal" });
-  expect(within(tabs).getAllByRole("button")).toHaveLength(4);
+  expect(within(tabs).getAllByRole("button")).toHaveLength(5);
   expect(screen.queryByText("Write an entry")).toBeNull();
   tap("New entry");
   expect(screen.getByLabelText("Title")).toBeTruthy();
   fireEvent.click(screen.getByTitle("Close"));
   tap("Goals");
   expect(screen.getByRole("heading", { name: "Goals" })).toBeTruthy();
+  tap("Roadmaps");
+  expect(screen.getByRole("heading",{name:"Roadmaps"})).toBeTruthy();
   tap("Reviews");
   expect(screen.getByText("New checklist")).toBeTruthy();
 });

@@ -3,6 +3,7 @@ import {
   BookOpen,
   NotebookPen,
   History,
+  Route,
   Target,
   ListChecks,
   PanelLeftClose,
@@ -16,11 +17,11 @@ import {
 } from "lucide-react";
 import { accountRequest } from "./Account.jsx";
 
-export const pages = ["Daily log", "History", "Goals", "Reviews"];
+export const pages = ["Daily log", "History", "Goals", "Reviews", "Roadmaps"];
 export function JournalNav({ page, go }) {
   return (
     <nav aria-label="Journal">
-      {[NotebookPen, History, Target, ListChecks].map((Icon, i) => (
+      {[NotebookPen, History, Target, ListChecks, Route].map((Icon, i) => (
         <button
           key={i}
           aria-current={page === i ? "page" : undefined}

@@ -1,3 +1,4 @@
+import Roadmaps from "./components/Roadmap.jsx";
 import Goals from "./components/Goals.jsx";
 import GoalFields from "./components/GoalFields.jsx";
 import { limits, textError, itemError, reportError, validColor } from "./utils/validation.js";
@@ -42,8 +43,8 @@ const initial = {
   palette: "Peach",
   recentColors: [],
 };
-const names = ["entry", "entry", "goal", "checklist"];
-const lists = ["entries", "entries", "goals", "reviews"];
+const names = ["entry", "entry", "goal", "checklist", "goal"];
+const lists = ["entries", "entries", "goals", "reviews", "goals"];
 const suggestions = [
   "What did I accomplish?",
   "What challenged me?",
@@ -88,6 +89,7 @@ export default function App({ data, user }) {
     [query, search] = useState(""),
     [busy, wait] = useState(false),
     [error, fail] = useState("");
+  const [roadId, selectRoad] = useState("");
   const index = modal ? editing : -1,
     key = lists[page],
     list = j[key],
@@ -123,9 +125,10 @@ export default function App({ data, user }) {
     wait(true);
     fail("");
     try {
-      set(await change());
+      const updated = await change();
+      set(updated);
       show("");
-      after?.();
+      after?.(updated);
     } catch (e) {
       fail(e.message);
     } finally {
@@ -185,7 +188,8 @@ export default function App({ data, user }) {
     }
     const issue = itemError(v, key, j.areas);
     if (issue) return fail(issue);
-    replace(index, { ...item, ...v }, () => {
+    replace(index, { ...item, ...v }, (updated) => {
+      if (page === 4 && !v.parent) selectRoad(updated.goals.at(-1).id);
       if (entry) pick(v.day);
       if (area) filter(v.area);
       search("");
@@ -213,7 +217,7 @@ export default function App({ data, user }) {
   );
   const editor = (
     <>
-      {page === 2 ? <GoalFields item={modal==="New subgoal"?draft:item} initialArea={area} areas={j.areas} goals={j.goals} today={today} /> : <>
+      {key === "goals" ? <GoalFields item={modal==="New subgoal"?draft:item} initialArea={area} areas={j.areas} goals={j.goals} today={today} /> : <>
       {areaField()}
       {dateField(
         entry ? "Date" : "Next review",
@@ -231,7 +235,7 @@ export default function App({ data, user }) {
           placeholder={
             entry
               ? "What did you work on?"
-              : page === 2
+              : key === "goals"
                 ? "What do you want to achieve?"
                 : "Weekly reflection"
           }
@@ -364,7 +368,8 @@ export default function App({ data, user }) {
           </label>
         )}
         {!modal && error && <p role="alert">{error}</p>}
-        {!visible.length && (
+        {page === 4 && <Roadmaps items={visible} today={today} selected={roadId} select={selectRoad} open={open} replace={replace} busy={busy} />}
+        {page !== 4 && !visible.length && (
           <article className="empty">
             <span className="symbol">
               {[<NotebookPen />, <Search />, <Target />, <ListChecks />][page]}
@@ -413,7 +418,7 @@ export default function App({ data, user }) {
           </article>
         )}
         {page===2 && visible.length>0 && <Goals items={visible} colors={j.areaColors} today={today} open={open} replace={replace} busy={busy}/> }
-        {page!==2 && visible.map(({ i, ...v }) => (
+        {key!=="goals" && visible.map(({ i, ...v }) => (
           <article key={i}>
             <section>
               <span

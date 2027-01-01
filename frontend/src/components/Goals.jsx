@@ -8,7 +8,7 @@ import {
   CalendarDays,
   CornerDownRight,
 } from "lucide-react";
-import { goalTree, label, periods, priorities } from "../utils/goals.js";
+import { goalTree, label, periods, priorities, subgoalSeed } from "../utils/goals.js";
 import { fmt } from "../utils/dates.js";
 import "../styles/goals.css";
 
@@ -213,20 +213,7 @@ export default function Goals({ items, colors, today, open, replace, busy }) {
               <button
                 disabled={busy}
                 onClick={() => {
-                  const smaller = {
-                    yearly: "quarterly",
-                    quarterly: "monthly",
-                    monthly: "weekly",
-                    weekly: "daily",
-                    daily: "daily",
-                  };
-                  open("New subgoal", -1, {
-                    parent: g.id,
-                    area: g.area,
-                    period: smaller[g.period] || "custom",
-                    start: g.start || g.day,
-                    day: g.day,
-                  });
+                  open("New subgoal", -1, subgoalSeed(g));
                 }}
               >
                 <Plus />
