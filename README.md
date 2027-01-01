@@ -272,3 +272,53 @@ React checks form fields before submitting. FastAPI enforces the write rules ind
 | PDF export | 500 entries and 500,000 combined title, description and next-step characters per report |
 
 Use smaller date ranges or filter by area for larger reports. Requests with invalid fields return HTTP 422 without echoing the submitted values. JSON bodies are limited to 256 KiB, or 2 MiB for review submissions. Oversized reports and request bodies return HTTP 413. No database migration is required for these validation changes.
+
+## Request limits and deployment
+
+**Apply revision 0003 before deploying this API.** It adds the rate_limits table and expiry index. Version 0002 of the application can continue serving requests with the new table present. Back up the target database first. For Neon, use the production database's direct connection in DATABASE_URL and confirm the host and database before applying. Run from the project root with the virtual environment active.
+
+Check the target without displaying credentials.
+
+```powershell
+python -c "from backend.app.core.config import database_url; u=database_url(); print(u.drivername, u.host, u.database)"
+```
+
+Preview the upgrade.
+
+```powershell
+python -m backend.scripts.migrate_journal_data --dry-run
+```
+
+Apply after checking the preview.
+
+```powershell
+python -m backend.scripts.migrate_journal_data --apply
+```
+
+Verify revision 0003 or later before promoting the release.
+
+```powershell
+python -m alembic -c backend/alembic.ini current
+```
+
+Clear the production connection from this terminal.
+
+```powershell
+Remove-Item Env:DATABASE_URL
+```
+
+The API checks shared counters in SQLite or PostgreSQL. Each fixed window starts at the first counted request. A successful login clears its email failure counter. A blocked request returns HTTP 429 with Retry-After in seconds. Waiting does not require leaving the browser open.
+
+| Operation | Limit | Scope |
+|---|---|---|
+| Failed login | 5 per 15 minutes | Normalized email across networks |
+| Login attempts | 30 per 15 minutes | Network |
+| Registration attempts | 5 per hour | Network |
+| Sign-out | 60 per minute | Network, separate from the journal quota |
+| Journal API | 120 per minute | Signed-in user across sessions |
+| PDF requests | 10 per 10 minutes | Signed-in user, also subject to journal quota |
+| Unauthenticated journal access | 240 per minute | Network |
+
+Tune POLICIES in backend/app/services/limits.py. The counter keys are deterministic hashes of the policy and identifier. Treat them as sensitive. Expired rows are reused or periodically removed during traffic. Database work increases with requests, including blocked traffic. This does not replace edge protection for large floods or requests rejected before route dependencies run.
+
+On Vercel the app uses the platform forwarding headers. Elsewhere it uses the ASGI client address. Only trust proxy headers from known reverse proxies. IPv4 addresses and IPv6 /64 networks share limits across devices on that network. Failed sign-ins can temporarily prevent even the account owner from logging in. Existing sessions remain usable.

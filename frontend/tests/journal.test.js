@@ -44,3 +44,12 @@ test("a stale update keeps the original record available", async () => {
   await expect(saveItem(user, j, "entries", 0, null)).rejects.toThrow(/reload/);
   expect(j.entries).toEqual([entry]);
 });
+
+test("journal and PDF requests report the server retry time", async () => {
+  const { currentUser, downloadReport } = await import("../src/services/journal.js");
+  vi.stubGlobal("fetch", async () => ({
+    ok: false, status: 429, headers: new Headers({ "Retry-After": "15" }),
+  }));
+  await expect(currentUser()).rejects.toMatchObject({status:429});
+  await expect(downloadReport(user, {})).rejects.toThrow("15 seconds");
+});

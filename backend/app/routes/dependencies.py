@@ -8,15 +8,20 @@ from ..core.security import COOKIE, digest
 from ..database.base import now
 from ..database.session import engine
 from ..models.account import LoginSession, User
+from ..services.limits import check_request
 
 
 def transaction(request: Request):
     write = request.method in {"POST", "PUT", "PATCH", "DELETE"}
-    with (
-        Session(engine().execution_options(write=write), expire_on_commit=False) as db,
-        db.begin(),
-    ):
-        yield db
+    # Commit quota use before the handler, even when its own transaction fails.
+    # Reuse the connection so SQLite never needs two concurrent writers.
+    with engine().connect() as connection:
+        connection.execution_options(write=True)
+        with Session(connection) as counters, counters.begin():
+            check_request(counters, request)
+        connection.execution_options(write=write)
+        with Session(connection, expire_on_commit=False) as db, db.begin():
+            yield db
 
 
 DB = Annotated[Session, Depends(transaction, scope="function")]

@@ -81,8 +81,8 @@ export default function MobileNavigation({
         <button
           onClick={() =>
             launch(settings, () =>
-              accountRequest("logout").catch(() =>
-                fail("Could not sign out. Please try again."),
+              accountRequest("logout").catch((error) =>
+                fail(error.status === 429 ? error.message : "Could not sign out. Please try again."),
               ),
             )
           }

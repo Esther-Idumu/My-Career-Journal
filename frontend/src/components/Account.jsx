@@ -1,3 +1,4 @@
+import { checkRateLimit } from "../services/rateLimit.js";
 import { accountError } from "../utils/validation.js";
 import { loginTheme, themeStyle } from "../utils/theme.js";
 import React, { useState } from "react";
@@ -9,6 +10,7 @@ export async function accountRequest(action, credentials = {}) {
     headers: { "Content-Type": "application/json", "X-Journal": "1" },
     body: JSON.stringify(credentials),
   });
+  checkRateLimit(r);
   if (!r.ok) {
     if (r.status === 401)
       throw Error("Check your email and password and try again.");
@@ -23,7 +25,7 @@ export async function accountRequest(action, credentials = {}) {
   location.reload();
 }
 
-export default function Account({ unavailable = false }) {
+export default function Account({ unavailable = false, retryMessage }) {
   const [theme] = useState(loginTheme);
   const [visible, reveal] = useState(false);
 
@@ -77,7 +79,7 @@ export default function Account({ unavailable = false }) {
           {unavailable ? (
             <>
               <h1>We couldn't open your journal</h1>
-              <p>Check your connection and try again.</p>
+              <p>{retryMessage || "Check your connection and try again."}</p>
               <button
                 className="primary retry"
                 onClick={() => location.reload()}
