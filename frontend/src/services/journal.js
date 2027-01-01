@@ -1,3 +1,5 @@
+import { checkRateLimit } from "./rateLimit.js";
+
 async function request(path, user, method = "GET", payload) {
   const response = await fetch("/api/" + path, {
     method,
@@ -8,6 +10,7 @@ async function request(path, user, method = "GET", payload) {
     },
     body: JSON.stringify(payload),
   });
+  checkRateLimit(response);
   if (!response.ok) {
     let message = {
       401: "Session expired. Copy any draft, reload and sign in.",
@@ -156,6 +159,7 @@ export async function downloadReport(user, params) {
   const response = await fetch("/api/reports/pdf?" + new URLSearchParams(params), {
     headers: { "X-Account": String(user.id) },
   });
+  checkRateLimit(response);
   if (response.status === 413) throw Error("Report too large. Choose a smaller date range or area.");
   if (!response.ok || !response.headers.get("content-type")?.startsWith("application/pdf"))
     throw Error("Unable to export this report. Check your dates and reload if needed.");

@@ -112,8 +112,8 @@ export default function Sidebar({
             aria-label="Sign out"
             title="Sign out"
             onClick={() =>
-              accountRequest("logout").catch(() =>
-                fail("Could not sign out. Please try again."),
+              accountRequest("logout").catch((error) =>
+                fail(error.status === 429 ? error.message : "Could not sign out. Please try again."),
               )
             }
           >

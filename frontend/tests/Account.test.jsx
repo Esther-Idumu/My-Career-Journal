@@ -85,3 +85,16 @@ test("incomplete autofill does not send a sign-in request", () => {
   fireEvent.submit(email.form);
   expect(request).not.toHaveBeenCalled();
 });
+
+test("a rate limit gives a wait time and preserves the login form", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => ({
+    ok: false, status: 429, headers: new Headers({ "Retry-After": "89" }),
+  })));
+  render(<Account />);
+  const email = screen.getByLabelText("Email address");
+  email.value = "demo@example.org";
+  screen.getByLabelText("Password").value = "testpass";
+  fireEvent.submit(email.form);
+  expect((await screen.findByRole("alert")).textContent).toContain("2 minutes");
+  expect(email.value).toBe("demo@example.org");
+});

@@ -15,4 +15,9 @@ currentUser()
     const data = await loadResources(user);
     root.render(<App user={user} data={data} />);
   })
-  .catch(error => root.render(<Account unavailable={error.status !== 401} />));
+  .catch(error => root.render(
+    <Account
+      unavailable={error.status !== 401}
+      retryMessage={error.status === 429 ? error.message : undefined}
+    />,
+  ));

@@ -1,7 +1,14 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, String, UniqueConstraint
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..database.base import Base, Editable, Record, color_check, now
@@ -54,3 +61,10 @@ class RecentColor(Record, Base):
         color_check("color"),
         Index("recent_order", "user_id", "last_used_at"),
     )
+
+
+class RateLimit(Base):
+    __tablename__ = "rate_limits"
+    key: Mapped[bytes] = mapped_column(primary_key=True)
+    hits: Mapped[int]
+    expires: Mapped[int] = mapped_column(BigInteger, index=True)
