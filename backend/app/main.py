@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
@@ -6,10 +7,17 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError
 
-from .core.config import root
+from .core.config import database_url, root
 from .routes import auth, resources
 
-app = FastAPI()
+
+@asynccontextmanager
+async def lifespan(app):
+    database_url()  # Fail at startup if the selected environment is unconfigured.
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
 for router in (auth.router, resources.router):
     app.include_router(router, prefix="/api")
 

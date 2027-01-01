@@ -1,0 +1,123 @@
+.goal-stats,
+.goal-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.goal-stats div {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px 18px;
+  color: var(--sub);
+  font-size: 14px;
+}
+.goal-stats div:first-child,
+.goal-range {
+  background: var(--tint);
+  color: var(--link);
+}
+.goal-stats strong {
+  font:
+    bold 28px Georgia,
+    serif;
+  color: var(--text);
+  margin-top: 4px;
+}
+.goal-filters :is(input, select) {
+  min-width: 0;
+  width: 100%;
+  font-size: 14px;
+  padding: 9px;
+}
+.goal-box {
+  margin-inline-start: calc(var(--depth) * 28px);
+  position: relative;
+  overflow-wrap: anywhere;
+}
+.goal-box section,
+.goal-meta,
+.goal-progress,
+.goal-parent,
+.goal-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.goal-tools {
+  margin-left: auto;
+  gap: 0;
+}
+.goal-meta,
+.goal-parent,
+.goal-progress {
+  color: var(--sub);
+  font-size: 14px;
+  margin: 12px 0;
+}
+.goal-meta span,
+.goal-range {
+  border-radius: 10px;
+  padding: 5px 10px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.goal-meta span {
+  margin-left: auto;
+  background: var(--tint);
+  color: var(--link);
+}
+.goal-meta .late {
+  background: #ffe4df;
+  color: #932f22;
+}
+.goal-progress progress {
+  flex: 1;
+  min-width: 70px;
+  height: 12px;
+  accent-color: var(--accent);
+}
+.goal-actions {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.goal-actions button {
+  color: var(--link);
+  padding: 6px 0;
+}
+@media (max-width: 700px) {
+  .goal-stats,
+  .goal-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .goal-stats div {
+    padding: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+  }
+  .goal-stats strong {
+    font-size: 21px;
+    margin: 0;
+  }
+  .goal-box {
+    margin-inline-start: calc(var(--depth) * 7px);
+  }
+  .goal-box section {
+    font-size: 12px;
+  }
+  .goal-box section > span:nth-child(2) {
+    order: 3;
+    width: 100%;
+  }
+  .goal-meta,
+  .goal-progress {
+    font-size: 12px;
+  }
+}

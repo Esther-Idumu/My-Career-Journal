@@ -12,6 +12,7 @@ from ..reports import render_report
 from ..schemas import resources as dto
 from ..schemas.auth import UserOut
 from ..services import journal as service
+from ..services.goals import children
 from ..services.journal import active, bump, changes, owned
 from .dependencies import DB, Owner
 
@@ -244,6 +245,9 @@ def patch_goals(id: UUID, payload: dto.GoalPatch, user: Owner, db: DB):
 def delete_goals(id: UUID, version: Annotated[int, Query(ge=1)], user: Owner, db: DB):
     row = owned(db, Goal, user.id, id)
     bump(row, version)
+    for child in children(db, row):
+        child.parent_goal_id = None
+        child.version += 1
     row.deleted_at = now()
 
 
