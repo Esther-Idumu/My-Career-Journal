@@ -95,7 +95,7 @@ export async function saveArea(user, j, original, { name, color, deleting }) {
 function fromRow(key, row, names) {
   const common = { id: row.id, version: row.version, title: row.title, area: names.get(row.area_id) };
   if (key === "entries") return { ...common, day: row.entry_date, notes: row.description, next: row.next_steps };
-  if (key === "goals") return { ...common, day: row.target_date, notes: row.description, done: row.status === "completed" };
+  if (key === "goals") return { ...common, day: row.target_date, start: row.start_date, period: row.period_type, priority: row.priority, parent: row.parent_goal_id, status: row.status, notes: row.description, done: row.status === "completed" };
   return {
     ...common, day: row.next_review_date, interval: row.interval_value,
     unit: row.interval_unit, questions: row.questions,
@@ -129,12 +129,11 @@ export async function loadResources(user) {
 }
 
 function fields(j, key, old, value) {
+  if (key==="goals" && old && !value.title) return {version:old.version,status:value.done?"completed":"not_started"};
   const common = { title: value.title, area_id: areaId(j, value.area), version: old?.version };
   if (key === "entries") return { ...common, entry_date: value.day, description: value.notes, next_steps: value.next };
   if (key === "goals") {
-    if (old && old.done !== value.done)
-      return { version: old.version, status: value.done ? "completed" : "not_started" };
-    return { ...common, target_date: value.day, description: value.notes };
+    return { ...common, target_date: value.day, start_date: value.start||null, period_type:value.period, priority:value.priority, parent_goal_id:value.parent||null, status:value.status, description: value.notes };
   }
   return { ...common, questions: value.questions, interval_value: value.interval,
     interval_unit: value.unit, next_review_date: value.day };
@@ -146,7 +145,9 @@ export async function saveItem(user, j, key, index, value, submission) {
   const path = old ? key + "/" + old.id : key;
   if (!value) {
     await request(path + "?version=" + old.version, user, "DELETE");
-    return { ...j, [key]: list.filter(item => item !== old) };
+    const remaining = list.filter(item => item !== old);
+    if(key==="goals") return {...j, goals: remaining.map(g=>g.parent===old.id?{...g,parent:null,version:g.version+1}:g)};
+    return { ...j, [key]: remaining };
   }
   const row = submission
     ? await request(path + "/submissions", user, "POST", { version: old.version, ...submission })

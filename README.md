@@ -1,6 +1,6 @@
 # Career Journal
 
-A personal journal for daily work reports, side projects, skills and longer-term goals. React and JavaScript provide the interface. FastAPI generates PDF reports and saves your journal in SQLite locally or PostgreSQL on Vercel.
+A personal journal for daily work reports, side projects, skills and longer-term goals. React and JavaScript provide the interface. FastAPI generates PDF reports and saves your journal in PostgreSQL for both development and production.
 
 ## Project layout
 
@@ -38,7 +38,7 @@ backend/
     test_import.py
 ```
 
-Run all commands from the repository root. Vite builds into frontend/dist. FastAPI serves that folder and keeps journal.sqlite at the repository root so existing journals remain accessible.
+Run all commands from the repository root. Vite builds into frontend/dist. FastAPI serves that folder. Localhost requires DEVELOPMENT_DATABASE_URL. Vercel uses DATABASE_URL. There is no SQLite fallback.
 
 ## Run on Windows
 
@@ -80,10 +80,20 @@ npm.cmd --prefix frontend run build
 
 #### 6. Initialize or upgrade the database
 
-Stop the existing server with Ctrl+C. Keep it stopped until the migration finishes. With DATABASE_URL unset, the commands use journal.sqlite in the project root. If the file exists, back it up first in a private location. For a new installation, skip the backup.
+Stop the existing server with Ctrl+C. In the Neon console, create or reuse one persistent branch named `development` in the Career Journal project. For a private journal, choose the production parent and current data to start from a snapshot. A clone includes all user data and sessions. Use synthetic data instead if other people have journals in production. Disable automatic deletion. Do not change the Vercel connection. New writes are independent on each branch.
+
+On **each laptop**, choose Connect on the development branch, select the matching database and owner, disable pooling and copy the direct PostgreSQL URL. Keep the TLS parameters. You do not need pgAdmin or a local PostgreSQL installation to run the app against Neon.
+
+Clear a leftover production URL in this PowerShell session.
 
 ```powershell
-Copy-Item -LiteralPath .\journal.sqlite -Destination "$HOME\journal-$(Get-Date -Format yyyyMMdd-HHmmss).sqlite"
+Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
+```
+
+Configure localhost. Paste the URL into the hidden prompt. Compare the displayed host to the development endpoint before confirming. The script verifies connectivity and sets DEVELOPMENT_DATABASE_URL in the ignored root .env. It cannot infer the branch name from the hostname. An exported DEVELOPMENT_DATABASE_URL takes precedence over the file. Never put credentials in frontend files.
+
+```powershell
+python -m backend.scripts.setup_development
 ```
 
 Preview the migration and check the row counts. This runs the conversions and validation inside a transaction and rolls back.
@@ -98,7 +108,7 @@ Apply the migration after a successful preview.
 python -m backend.scripts.migrate_journal_data --apply
 ```
 
-Alembic records completed revisions. Running the command again skips completed imports. The API does not run migrations on startup. Existing accounts keep their password hashes, sessions and journal content. Only users of the original account-free app need the separate pre-login import below.
+Alembic records completed revisions. Running the command again skips completed imports. The API does not run migrations on startup. Existing accounts keep their password hashes, sessions and journal content. The previous SQLite files remain untouched. These migrations operate on PostgreSQL only and do not transfer local SQLite records.
 
 You can now skip straight to [Start the app](#start-the-app) in this terminal.
 
@@ -111,16 +121,6 @@ Run this once in each new PowerShell session.
 ```powershell
 .\.venv\Scripts\Activate.ps1
 ```
-
-#### Keep an existing pre-login journal
-
-If you used the original app, stop the old server and back up journal.sqlite first. Before creating an account in the browser, run this once in the activated environment from the project root.
-
-```powershell
-python -m backend.import_journal
-```
-
-Enter an unused email and a new password of 8 to 256 characters. The password stays hidden while you type. This command creates the account and moves the original journal to it in one transaction. Then start the app and sign in. If you already registered a blank account, use a different email for the import. New installations can skip this step.
 
 #### Start the app
 
@@ -167,25 +167,25 @@ Create an account from the sign-in screen for an empty journal. Each account has
 
 ### Using another device
 
-Both browsers must reach the same FastAPI installation and persistent database. The default loopback address works only on this computer. Separate local installations have separate journals. For remote use, serve the built frontend and API together behind an HTTPS gateway on a trusted private network with login throttling. Keep the database outside the web root. Open that same private HTTPS address on each device and sign in with the same credentials. Refresh to see changes saved elsewhere. For Vercel, follow the single-project setup below. The Vite development server is for local development.
+For development on two laptops, configure the same development branch on both. They share the database while each runs its own local server. Development and production diverge after branching. For remote use, serve the built frontend and API together behind an HTTPS gateway on a trusted private network with login throttling. Keep the database outside the web root. Open that same private HTTPS address on each device and sign in with the same credentials. Refresh to see changes saved elsewhere. For Vercel, follow the single-project setup below. The Vite development server is for local development.
 
 ## Deploy one app on Vercel
 
 The repository root contains [vercel.json](./vercel.json). It uses [Vercel Services](https://vercel.com/docs/services) (beta) to build Vite from frontend/ and load FastAPI from backend/ as `app.main:app`. The API rewrite comes first and preserves /api/. All other requests go to the frontend. Both use the same origin, so the existing relative API calls and session cookie work without a second domain.
 
 1. Ensure the GitHub branch you import includes vercel.json and the matching backend changes. In Vercel, import **Esther-Idumu/My-Career-Journal** once. If Vercel suggests separate folder projects, choose the full repository. Set **Root Directory** to `./` (the default). Leave project-level framework, install, build and output overrides unset. For an existing project, check its root and remove old folder-specific overrides before redeploying. Keep any existing deployment until the new one is verified.
-2. Connect a dedicated [Postgres database through Vercel Marketplace](https://vercel.com/docs/postgres), such as Neon. Set **DATABASE_URL** to its pooled PostgreSQL connection string with TLS enabled in the backend environment. Use a separate database or branch for previews. Never prefix this variable with VITE_ or paste credentials into source files. The database role needs permission to create the accounts and sessions tables. They are created on first use.
-3. Before deploying this version, pause writes to the old app and take a provider snapshot. In a private terminal, set DATABASE_URL to the target PostgreSQL connection string using your secret manager. Prefer the direct connection for migrations. Run the dry run and apply commands from step 6 against that database. Check the counts, then clear the variable before returning to local SQLite. Keep credentials out of Git and frontend variables.
+2. Connect a dedicated [Postgres database through Vercel Marketplace](https://vercel.com/docs/postgres), such as Neon. Set **DATABASE_URL** to its pooled PostgreSQL connection string with TLS enabled in the backend environment. Use a separate database or branch for previews. Never prefix this variable with VITE_ or paste credentials into source files. Apply migrations before deploying. The runtime never creates tables automatically.
+3. Back up production and follow the explicit production migration commands under Request limits and deployment before releasing this version. The development commands in step 6 target localhost's development database.
 4. Deploy or redeploy after changing environment variables. Visit the project URL. A signed-out request to `/api/me` should return HTTP 401 with JSON. A 404 or an HTML page points to routing problems. For HTTP 500 check the backend logs and database configuration.
 5. Register a test account, save an entry, export a PDF and confirm it appears when signing in from another browser. For a personal journal, restrict deployment access before adding real work data. Registration is open to anyone who can access the app.
 
-The SQLite file is excluded from deployment. A new hosted database starts empty. Existing local accounts and journal entries stay on this computer until migrated separately. The legacy import command only works on local SQLite. Leave DATABASE_URL unset locally to continue using SQLite. Use your database provider's backup tools for hosted data.
+The hosted database never reads your local files. An old pre-login document already staged in the development PostgreSQL journal table can be claimed with `python -m backend.import_journal`. Skip this for a normal Neon branch.
 
-### Back up local accounts
+## Back up PostgreSQL accounts
 
-Passwords are salted and hashed with scrypt. Journal contents are stored as plain text in SQLite. Treat backups as sensitive because they include all accounts and session records. Follow your employer's rules for storing work information.
+Passwords are salted and hashed with scrypt. Journal contents are stored as plain text in PostgreSQL. Treat backups as sensitive because they include all accounts and session records. Follow your employer's rules for storing work information.
 
-The migration creates journal.sqlite in this folder. Stop the server and copy that file to a private backup location. To restore, stop the server, preserve a copy of the current database, put the backup back as journal.sqlite and restart. PDF exports contain only daily logs. If another tab saves first, copy your draft before refreshing the stale tab.
+Take a provider backup before production migrations and verify restores on an isolated database. A development branch is a mutable working copy. PDF exports contain only daily logs and do not back up the database.
 
 ## Development
 
@@ -236,6 +236,13 @@ npm.cmd --prefix frontend test
 
 ### Run the backend tests
 
+Tests create a temporary PostgreSQL cluster with a random password on loopback and separate databases for integration tests. They ignore application connection strings. Install the PostgreSQL server binaries for testing. The runner looks on PATH or under the default PostgreSQL 17 Windows installation. If necessary, set PG_BIN to the directory containing initdb and pg_ctl.
+
+```powershell
+$env:PG_BIN = "C:\Program Files\PostgreSQL\17\bin"
+```
+
+
 ```powershell
 .\.venv\Scripts\python.exe -m unittest
 ```
@@ -275,30 +282,30 @@ Use smaller date ranges or filter by area for larger reports. Requests with inva
 
 ## Request limits and deployment
 
-**Apply revision 0003 before deploying this API.** It adds the rate_limits table and expiry index. Version 0002 of the application can continue serving requests with the new table present. Back up the target database first. For Neon, use the production database's direct connection in DATABASE_URL and confirm the host and database before applying. Run from the project root with the virtual environment active.
+**Apply through revision 0004 before deploying this API.** A single upgrade from 0002 applies both 0003 (rate limits) and 0004 (goal periods, priorities and parent links). Existing goals keep their dates and status as independent custom goals with medium priority. Version 0002 of the application can continue serving requests with the new table present. Back up the target database first. For Neon, use the production database's direct connection in DATABASE_URL and confirm the host and database before applying. Run from the project root with the virtual environment active.
 
 Check the target without displaying credentials.
 
 ```powershell
-python -c "from backend.app.core.config import database_url; u=database_url(); print(u.drivername, u.host, u.database)"
+python -c "from backend.app.core.config import database_url; u=database_url(production=True); print(u.drivername, u.host, u.database)"
 ```
 
 Preview the upgrade.
 
 ```powershell
-python -m backend.scripts.migrate_journal_data --dry-run
+python -m backend.scripts.migrate_journal_data --production --dry-run
 ```
 
 Apply after checking the preview.
 
 ```powershell
-python -m backend.scripts.migrate_journal_data --apply
+python -m backend.scripts.migrate_journal_data --production --apply
 ```
 
-Verify revision 0003 or later before promoting the release.
+Verify revision 0004 or later before promoting the release.
 
 ```powershell
-python -m alembic -c backend/alembic.ini current
+python -c "from backend.app.core.config import database_url; from backend.app.database.session import make_engine; c=make_engine(database_url(production=True)).connect(); print(c.exec_driver_sql('SELECT version_num FROM alembic_version').scalar()); c.close()"
 ```
 
 Clear the production connection from this terminal.
@@ -307,7 +314,7 @@ Clear the production connection from this terminal.
 Remove-Item Env:DATABASE_URL
 ```
 
-The API checks shared counters in SQLite or PostgreSQL. Each fixed window starts at the first counted request. A successful login clears its email failure counter. A blocked request returns HTTP 429 with Retry-After in seconds. Waiting does not require leaving the browser open.
+The API checks shared counters in PostgreSQL. Each fixed window starts at the first counted request. A successful login clears its email failure counter. A blocked request returns HTTP 429 with Retry-After in seconds. Waiting does not require leaving the browser open.
 
 | Operation | Limit | Scope |
 |---|---|---|
@@ -322,3 +329,20 @@ The API checks shared counters in SQLite or PostgreSQL. Each fixed window starts
 Tune POLICIES in backend/app/services/limits.py. The counter keys are deterministic hashes of the policy and identifier. Treat them as sensitive. Expired rows are reused or periodically removed during traffic. Database work increases with requests, including blocked traffic. This does not replace edge protection for large floods or requests rejected before route dependencies run.
 
 On Vercel the app uses the platform forwarding headers. Elsewhere it uses the ASGI client address. Only trust proxy headers from known reverse proxies. IPv4 addresses and IPv6 /64 networks share limits across devices on that network. Failed sign-ins can temporarily prevent even the account owner from logging in. Existing sessions remain usable.
+
+
+## Planning goals
+
+Choose **Goals ? New goal**. Daily goals cover one date. Weekly goals run Monday through Sunday. Monthly, quarterly and yearly goals use calendar boundaries. Custom goals accept an optional start date and a required deadline. These periods do not create repeating goals.
+
+Use **Add subgoal** on a card or select an existing parent in the same area. Parent and child periods can overlap calendar boundaries. Deleting a parent makes its immediate children independent. To move a parent to another area, detach its children first.
+
+The dashboard calculates progress from the lowest-level goals, giving each equal weight and skipping cancelled branches. Paused work still counts. A parent with active children shows automatic progress. When no active children remain, it uses its own saved status. Overdue is calculated using the device's local date. Filter by area, period, priority, status or a date inside the goal period. A custom goal without a start date matches its deadline only.
+
+## Roadmaps
+
+Open **Roadmaps** in the sidebar or mobile navigation. Choose an independent goal or use **New goal** to create one. Switch between **Map** and **List** to see the same milestones. The area filter applies to both views.
+
+Use **Add milestone** to create a direct subgoal. Expand a milestone and select **Add task** to create a goal beneath it. Deeper levels appear as a checklist of the lowest-level goals. A goal without subgoals can be completed directly. Cancelled branches are excluded. Checkboxes update the same records used by Goals. Use Goals to edit or delete them.
+
+**Explore sample** displays an animation roadmap. This sample also appears when the selected area has no eligible goals. Its checkboxes reset when you leave Roadmaps and never write to the database. The roadmap view uses the existing goal schema from revision 0004.

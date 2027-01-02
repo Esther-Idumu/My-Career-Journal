@@ -1,5 +1,6 @@
-"""One-time transfer of the original, pre-account local journal."""
+"""One-time transfer of the pre-account journal staged in development PostgreSQL."""
 
+import os
 from getpass import getpass
 
 from sqlalchemy import inspect, text
@@ -13,11 +14,11 @@ from .scripts.legacy import import_document
 
 
 def transfer(target, credentials):
-    if target.dialect.name != "sqlite":
+    if os.getenv("VERCEL"):
         raise ValueError("The pre-account import is local only.")
-    with Session(target.execution_options(write=True)) as db, db.begin():
+    with Session(target) as db, db.begin():
         row = inspect(db.connection()).has_table("journal") and db.scalar(
-            text("SELECT data FROM journal WHERE id=1")
+            text("SELECT data FROM journal WHERE id=1 FOR UPDATE")
         )
         if not row:
             raise ValueError("No unclaimed local journal found.")

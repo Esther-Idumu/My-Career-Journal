@@ -5,29 +5,80 @@ from pathlib import Path
 from unittest.mock import patch
 
 import httpx
-from sqlalchemy import URL
 
 from backend.app import main
 from backend.app.core.config import database_url
-from backend.app.database.session import make_engine
 from backend.scripts.migrate_journal_data import migrate
+from backend.tests.postgres import temporary_engine
 
 
 class JournalTests(unittest.IsolatedAsyncioTestCase):
+    @patch.dict(
+        os.environ, {"DATABASE_URL": "", "VERCEL": "", "DEVELOPMENT_DATABASE_URL": ""}
+    )
+    def test_local_database_selection(self):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch("backend.app.core.config.root", Path(folder)),
+        ):
+            with (
+                patch.dict(os.environ, DEVELOPMENT_DATABASE_URL=""),
+                self.assertRaisesRegex(RuntimeError, "DEVELOPMENT_DATABASE_URL"),
+            ):
+                database_url()
+            (Path(folder) / ".env").write_text(
+                "DEVELOPMENT_DATABASE_URL=postgresql://dev.example/journal?sslmode=require",
+                encoding="utf-8-sig",
+            )
+            self.assertEqual(database_url().host, "dev.example")
+            with patch.dict(os.environ, VERCEL="1"), self.assertRaises(RuntimeError):
+                database_url()
+            with patch.dict(
+                os.environ, DATABASE_URL="postgresql://override.example/journal"
+            ):
+                with self.assertRaisesRegex(RuntimeError, "Clear DATABASE_URL"):
+                    database_url()
+                self.assertEqual(database_url(production=True).host, "override.example")
+                with patch.dict(os.environ, VERCEL="1"):
+                    self.assertEqual(database_url().host, "override.example")
+            with (
+                patch.dict(
+                    os.environ, DEVELOPMENT_DATABASE_URL="sqlite:///journal.sqlite"
+                ),
+                self.assertRaises(ValueError),
+            ):
+                database_url()
+
+    @patch.dict(
+        os.environ, {"DATABASE_URL": "", "VERCEL": "", "DEVELOPMENT_DATABASE_URL": ""}
+    )
+    def test_setup_development(self):
+        from backend.scripts import setup_development as setup
+
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(setup, "root", Path(folder)),
+            patch("backend.app.core.config.root", Path(folder)),
+            patch.object(
+                setup,
+                "getpass",
+                return_value="postgresql://user:pw%40ss@dev.example/journal?sslmode=require",
+            ),
+            patch.object(setup, "make_engine"),
+            patch("builtins.input", return_value="development"),
+        ):
+            setup.main()
+            self.assertEqual(database_url().password, "pw@ss")
+
     @patch.dict(os.environ, {"DATABASE_URL": "", "VERCEL": "1"})
     def test_vercel_requires_persistent_database(self):
         with self.assertRaisesRegex(RuntimeError, "DATABASE_URL"):
             database_url()
 
     async def test_journal(self):
-        with tempfile.TemporaryDirectory() as folder:
-            target = make_engine(
-                URL.create("sqlite", database=str(Path(folder) / "test.sqlite"))
-            )
-            try:
-                await self.check_journal(target)
-            finally:
-                target.dispose()
+        target = temporary_engine()
+        self.addCleanup(target.dispose)
+        await self.check_journal(target)
 
     async def check_journal(self, target):
         migrate(target)
@@ -125,6 +176,42 @@ class JournalTests(unittest.IsolatedAsyncioTestCase):
                         )
                     )["completed_at"]
                 )
+                self.assertEqual(goal["period_type"], "custom")
+                annual = await call(
+                    "POST",
+                    "goals",
+                    **common,
+                    period_type="yearly",
+                    target_date=day,
+                    priority="high",
+                )
+                self.assertEqual(
+                    (annual["start_date"], annual["target_date"]),
+                    ("2027-01-01", "2027-12-31"),
+                )
+                child = await call(
+                    "POST",
+                    "goals",
+                    **common,
+                    period_type="quarterly",
+                    target_date=day,
+                    parent_goal_id=annual["id"],
+                )
+                self.assertEqual(child["target_date"], "2027-03-31")
+                await call(
+                    "PATCH",
+                    "goals/" + annual["id"],
+                    422,
+                    version=1,
+                    parent_goal_id=child["id"],
+                )
+                await call(
+                    "PATCH", "goals/" + child["id"], 422, version=1, area_id=art["id"]
+                )
+                await call("DELETE", "goals/" + annual["id"] + "?version=1", 204)
+                detached = await call("GET", "goals/" + child["id"])
+                self.assertIsNone(detached["parent_goal_id"])
+                self.assertEqual(detached["version"], 2)
                 review = await call(
                     "POST",
                     "reviews",
@@ -176,6 +263,16 @@ class JournalTests(unittest.IsolatedAsyncioTestCase):
                 del client.headers["x-account"]
                 client.headers["x-account"] = (await call("GET", "me"))["id"]
                 await call("GET", url, 404)
+                other_area = (await call("GET", "areas"))[0]["id"]
+                await call(
+                    "POST",
+                    "goals",
+                    422,
+                    title="Private",
+                    target_date=day,
+                    area_id=other_area,
+                    parent_goal_id=goal["id"],
+                )
                 await call("GET", pdf, 404)
                 await call("POST", "entries", 404, **{**entry, "area_id": art["id"]})
                 self.assertEqual(await call("GET", "entries"), [])

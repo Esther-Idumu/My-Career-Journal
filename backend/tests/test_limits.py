@@ -1,20 +1,18 @@
 import asyncio
 import os
-import tempfile
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
 import httpx
-from sqlalchemy import URL, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.requests import Request
 
-from backend.app.database.session import make_engine
 from backend.app.main import app
 from backend.app.models.account import RateLimit
 from backend.app.services import limits
 from backend.scripts.migrate_journal_data import migrate
+from backend.tests.postgres import temporary_engine
 
 
 class LimitTests(unittest.IsolatedAsyncioTestCase):
@@ -35,14 +33,9 @@ class LimitTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(limits.client_network(request), "2001:db8::/64")
 
     async def test_limits(self):
-        with tempfile.TemporaryDirectory() as folder:
-            target = make_engine(
-                URL.create("sqlite", database=str(Path(folder) / "limits.sqlite"))
-            )
-            try:
-                await self.check_limits(target)
-            finally:
-                target.dispose()
+        target = temporary_engine()
+        self.addCleanup(target.dispose)
+        await self.check_limits(target)
 
     async def check_limits(self, target):
         migrate(target)

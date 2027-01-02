@@ -7,8 +7,7 @@ from time import time
 
 from fastapi import HTTPException
 from sqlalchemy import case, delete, select
-from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.dialects.postgresql import insert
 
 from ..core.security import COOKIE, digest
 from ..database.base import now
@@ -49,7 +48,6 @@ def charge(db, policy, identity):
     maximum, seconds = POLICIES[policy]
     stamp = int(time())
     key = digest(f"{policy}:{identity}")
-    insert = pg_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
     table = RateLimit.__table__
     expired = table.c.expires <= stamp
     stmt = insert(table).values(key=key, hits=1, expires=stamp + seconds)

@@ -118,8 +118,11 @@ def import_document(db, user, raw):
             Entry(**fields(e), entry_date=e.day, description=e.notes, next_steps=e.next)
         )
     for g in doc.goals:
-        db.add(
-            Goal(
+        # Revision 0002 runs before goal planning columns exist.
+        db.execute(
+            Goal.__table__.insert()
+            .inline()
+            .values(
                 **fields(g),
                 target_date=g.day,
                 description=g.notes,
@@ -191,7 +194,15 @@ def import_document(db, user, raw):
     verify(
         sorted(
             (g.title, g.target_date, g.area_id, g.description, g.status == "completed")
-            for g in rows(Goal)
+            for g in db.execute(
+                select(
+                    Goal.title,
+                    Goal.target_date,
+                    Goal.area_id,
+                    Goal.description,
+                    Goal.status,
+                ).where(Goal.user_id == uid)
+            )
         )
         == sorted(
             (g.title, g.day, areas[g.area].id, g.notes, g.done) for g in doc.goals

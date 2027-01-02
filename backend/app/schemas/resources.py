@@ -94,7 +94,9 @@ class Patch(Input):
         if self.model_fields_set == {"version"}:
             raise ValueError("No changes supplied")
         if any(
-            getattr(self, k) is None for k in self.model_fields_set if k != "start_date"
+            getattr(self, k) is None
+            for k in self.model_fields_set
+            if k not in {"start_date", "parent_goal_id"}
         ):
             raise ValueError("Null is not allowed")
         return self
@@ -152,7 +154,14 @@ class EntryOut(Payload):
     updated_at: datetime
 
 
+Period = Literal["daily", "weekly", "monthly", "quarterly", "yearly", "custom"]
+Priority = Literal["low", "medium", "high"]
+
+
 class GoalCreate(ItemCreate):
+    period_type: Period = "custom"
+    priority: Priority = "medium"
+    parent_goal_id: UUID | None = None
     description: Details = ""
     target_date: Day
     start_date: Day | None = None
@@ -160,6 +169,9 @@ class GoalCreate(ItemCreate):
 
 
 class GoalPatch(ItemPatch):
+    period_type: Period | None = None
+    priority: Priority | None = None
+    parent_goal_id: UUID | None = None
     description: Details | None = None
     target_date: Day | None = None
     start_date: Day | None = None
@@ -167,6 +179,9 @@ class GoalPatch(ItemPatch):
 
 
 class GoalOut(Payload):
+    period_type: Period
+    priority: Priority
+    parent_goal_id: UUID | None
     title: str
     area_id: UUID
     description: str
