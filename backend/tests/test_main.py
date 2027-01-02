@@ -234,6 +234,22 @@ class JournalTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(
                     updated["history"][0]["answers"][0]["question_snapshot"], "Old?"
                 )
+                repeated = await call(
+                    "POST",
+                    path + "/submissions",
+                    version=3,
+                    answers=["Again"],
+                    submitted_date=day,
+                )
+                self.assertEqual(repeated["next_review_date"], "2027-02-28")
+                self.assertCountEqual(
+                    [
+                        (a["question_snapshot"], a["answer"])
+                        for h in repeated["history"]
+                        for a in h["answers"]
+                    ],
+                    [("Old?", "Yes"), ("New?", "Again")],
+                )
                 await call("DELETE", "areas/" + work + "?version=1", 409)
                 await call(
                     "DELETE", "areas/" + work + "?version=1&move_to=" + art["id"], 204
